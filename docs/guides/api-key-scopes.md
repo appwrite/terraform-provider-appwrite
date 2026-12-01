@@ -47,7 +47,7 @@ what to add. For reference:
 | Resource | Credential | Scopes |
 | --- | --- | --- |
 | `appwrite_project` | organization | `projects.read`, `projects.write` |
-| `appwrite_project_key` | organization | `keys.read`, `keys.write` |
+| `appwrite_project_key` | organization | `organization.projects.keys.read`, `organization.projects.keys.write` |
 | `appwrite_project_ephemeral_key` | organization | `keys.write` |
 | `appwrite_project_auth_methods` | project | `project.read`, `project.write` |
 | `appwrite_project_auth_policies` | project | `project.policies.read`, `project.policies.write` (or the older `policies.read`, `policies.write`) |

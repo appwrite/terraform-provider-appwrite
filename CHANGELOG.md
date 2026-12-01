@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/v1/project/keys` routes, so since then every plan that refreshed a
   project key failed with "Organization API keys can only be used with the
   console project"
+- `appwrite_project_key`'s docs and error guidance name the scopes those
+  routes check, `organization.projects.keys.read` and
+  `organization.projects.keys.write`, instead of `keys.read` and `keys.write`
 
 ### Changed
 
