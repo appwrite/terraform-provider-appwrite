@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/appwrite/sdk-for-go/v7/appwrite"
 	"github.com/appwrite/sdk-for-go/v7/client"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/appwrite/terraform-provider-appwrite/internal/common"
@@ -168,5 +170,58 @@ func TestProjectKeyOrganizationRoutes(t *testing.T) {
 	body := sent[1].body
 	if sentScopes, ok := body["scopes"].([]any); !ok || body["name"] != "updated" || len(sentScopes) != 2 {
 		t.Errorf("update sent %v", body)
+	}
+}
+
+// TestProjectKeyScopeGuidance checks that a missing-scope error names the
+// scopes the organization's key routes check, not the project-scoped
+// keys.read and keys.write.
+func TestProjectKeyScopeGuidance(t *testing.T) {
+	t.Parallel()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"message": "Organization key missing scope (organization.projects.keys.read)",
+			"code":    401,
+			"type":    "general_unauthorized_scope",
+		})
+	}))
+	t.Cleanup(server.Close)
+
+	clients := &common.AppwriteClients{
+		OrganizationBaseOptions: []client.ClientOption{
+			appwrite.WithEndpoint(server.URL + "/v1"),
+			appwrite.WithKey("organization_org-key"),
+		},
+		OrganizationCredentialType: common.CredentialTypeOrganization,
+		OrganizationID:             "org-id",
+	}
+	c := newCRUD(t, NewKeyResource(), clients)
+	state := c.state(keyResourceModel{
+		ID:             types.StringValue("key-id"),
+		Name:           types.StringValue("stored"),
+		Scopes:         types.SetNull(types.StringType),
+		Expire:         types.StringNull(),
+		Secret:         types.StringNull(),
+		AccessedAt:     types.StringNull(),
+		SDKs:           types.SetNull(types.StringType),
+		CreatedAt:      types.StringNull(),
+		UpdatedAt:      types.StringNull(),
+		ProjectID:      types.StringValue("project-id"),
+		OrganizationID: types.StringNull(),
+	})
+
+	resp := &resource.ReadResponse{State: state}
+	c.resource.Read(context.Background(), resource.ReadRequest{State: state}, resp)
+	text := diagnosticsText(resp.Diagnostics.Errors())
+	for _, scope := range []string{"organization.projects.keys.read", "organization.projects.keys.write"} {
+		if !strings.Contains(text, scope) {
+			t.Errorf("guidance does not name %s: %s", scope, text)
+		}
+	}
+	if strings.Contains(text, " keys.read") || strings.Contains(text, " keys.write") {
+		t.Errorf("guidance still names the project-scoped scopes: %s", text)
 	}
 }
