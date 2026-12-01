@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `appwrite_project_key` reads, updates and deletes keys through the
+  organization's console routes, `/v1/organization/projects/:projectId/keys`.
+  Appwrite refuses an organization API key on the project-scoped
+  `/v1/project/keys` routes, so since then every plan that refreshed a
+  project key failed with "Organization API keys can only be used with the
+  console project"
+
 ### Changed
 
 - `appwrite_monitor` clears an `http` monitor's `headers` in place when every

@@ -74,13 +74,6 @@ func (ac *AppwriteClients) ClientForOrganization(organizationID string) client.C
 	return ac.clientWithOrganizationCredential("console", organizationID)
 }
 
-// ClientForOrganizationProject creates a project-targeted client authenticated
-// with the organization credential. Console administration routes such as
-// project API key management need both the project and organization headers.
-func (ac *AppwriteClients) ClientForOrganizationProject(projectID, organizationID string) client.Client {
-	return ac.clientWithOrganizationCredential(projectID, organizationID)
-}
-
 func (ac *AppwriteClients) clientWithOrganizationCredential(projectID, organizationID string) client.Client {
 	baseOptions := ac.OrganizationBaseOptions
 	if len(baseOptions) == 0 {
