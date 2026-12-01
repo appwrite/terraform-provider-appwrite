@@ -7,7 +7,7 @@ import (
 
 	"github.com/appwrite/sdk-for-go/v7/appwrite"
 	"github.com/appwrite/sdk-for-go/v7/models"
-	sdkproject "github.com/appwrite/sdk-for-go/v7/project"
+	sdkorganization "github.com/appwrite/sdk-for-go/v7/organization"
 	"github.com/appwrite/terraform-provider-appwrite/internal/common"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -156,13 +156,13 @@ func (r *keyResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
-	projectClient, organizationID, err := r.client(projectID, state.OrganizationID)
+	organizationClient, organizationID, err := r.client(state.OrganizationID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error resolving organization ID", err.Error())
 		return
 	}
 
-	key, err := projectClient.GetKey(state.ID.ValueString())
+	key, err := organizationClient.GetProjectKey(projectID, state.ID.ValueString())
 	if err != nil {
 		if common.IsNotFoundError(err) {
 			resp.State.RemoveResource(ctx)
@@ -194,7 +194,7 @@ func (r *keyResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
-	projectClient, organizationID, err := r.client(projectID, plan.OrganizationID)
+	organizationClient, organizationID, err := r.client(plan.OrganizationID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error resolving organization ID", err.Error())
 		return
@@ -206,12 +206,12 @@ func (r *keyResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return
 	}
 
-	var opts []sdkproject.UpdateKeyOption
+	var opts []sdkorganization.UpdateProjectKeyOption
 	if !plan.Expire.IsNull() && !plan.Expire.IsUnknown() {
-		opts = append(opts, projectClient.WithUpdateKeyExpire(plan.Expire.ValueString()))
+		opts = append(opts, organizationClient.WithUpdateProjectKeyExpire(plan.Expire.ValueString()))
 	}
 
-	key, err := projectClient.UpdateKey(plan.ID.ValueString(), plan.Name.ValueString(), scopes, opts...)
+	key, err := organizationClient.UpdateProjectKey(projectID, plan.ID.ValueString(), plan.Name.ValueString(), scopes, opts...)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "keys.read", "keys.write")))
 		return
@@ -239,13 +239,13 @@ func (r *keyResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
-	projectClient, _, err := r.client(projectID, state.OrganizationID)
+	organizationClient, _, err := r.client(state.OrganizationID)
 	if err != nil {
 		resp.Diagnostics.AddError("Error resolving organization ID", err.Error())
 		return
 	}
 
-	_, err = projectClient.DeleteKey(state.ID.ValueString())
+	_, err = organizationClient.DeleteProjectKey(projectID, state.ID.ValueString())
 	if err != nil && !common.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Error deleting project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "keys.read", "keys.write")))
 	}
@@ -274,13 +274,15 @@ func (r *keyResource) ImportState(ctx context.Context, req resource.ImportStateR
 	}
 }
 
-func (r *keyResource) client(projectID string, resourceOrganizationID types.String) (*sdkproject.Project, string, error) {
+// client manages project keys through the organization's console routes,
+// /v1/organization/projects/:projectId/keys. Appwrite refuses an organization
+// key on the project-scoped /v1/project/keys routes.
+func (r *keyResource) client(resourceOrganizationID types.String) (*sdkorganization.Organization, string, error) {
 	organizationID, err := common.ResolveOrganizationID(r.clients, resourceOrganizationID)
 	if err != nil {
 		return nil, "", err
 	}
-	client := r.clients.ClientForOrganizationProject(projectID, organizationID)
-	return appwrite.NewProject(client), organizationID, nil
+	return appwrite.NewOrganization(r.clients.ClientForOrganization(organizationID)), organizationID, nil
 }
 
 func (r *keyResource) mapToState(ctx context.Context, key *models.Key, model *keyResourceModel, diagnostics *diag.Diagnostics) {

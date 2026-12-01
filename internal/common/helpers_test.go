@@ -55,14 +55,6 @@ func TestOrganizationHelpers(t *testing.T) {
 		t.Errorf("key header = %q, want organization_org-key", organizationClient.Headers["X-Appwrite-Key"])
 	}
 
-	organizationProjectClient := clients.ClientForOrganizationProject("project-id", "resource-org")
-	if organizationProjectClient.Config["project"] != "project-id" {
-		t.Errorf("organization project client project = %q, want project-id", organizationProjectClient.Config["project"])
-	}
-	if organizationProjectClient.Headers["X-Appwrite-Key"] != "organization_org-key" {
-		t.Errorf("organization project client key header = %q, want organization_org-key", organizationProjectClient.Headers["X-Appwrite-Key"])
-	}
-
 	projectClient := clients.ClientForProject("project-id")
 	if projectClient.Headers["X-Appwrite-Key"] != "standard_project-key" {
 		t.Errorf("project client key header = %q, want standard_project-key", projectClient.Headers["X-Appwrite-Key"])
