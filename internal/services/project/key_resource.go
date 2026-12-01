@@ -152,7 +152,7 @@ func (r *keyResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 		resp.Diagnostics.AddError("Error resolving project ID", err.Error())
 		return
 	}
-	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "keys.read", "keys.write"); err != nil {
+	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write"); err != nil {
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
@@ -168,7 +168,7 @@ func (r *keyResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Error reading project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "keys.read", "keys.write")))
+		resp.Diagnostics.AddError("Error reading project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write")))
 		return
 	}
 
@@ -190,7 +190,7 @@ func (r *keyResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		resp.Diagnostics.AddError("Error resolving project ID", err.Error())
 		return
 	}
-	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "keys.read", "keys.write"); err != nil {
+	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write"); err != nil {
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
@@ -213,7 +213,7 @@ func (r *keyResource) Update(ctx context.Context, req resource.UpdateRequest, re
 
 	key, err := organizationClient.UpdateProjectKey(projectID, plan.ID.ValueString(), plan.Name.ValueString(), scopes, opts...)
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "keys.read", "keys.write")))
+		resp.Diagnostics.AddError("Error updating project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write")))
 		return
 	}
 
@@ -235,7 +235,7 @@ func (r *keyResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		resp.Diagnostics.AddError("Error resolving project ID", err.Error())
 		return
 	}
-	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "keys.read", "keys.write"); err != nil {
+	if err := common.ValidateOrganizationCredential(r.clients, "appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write"); err != nil {
 		resp.Diagnostics.AddError("Unsupported Appwrite credential", err.Error())
 		return
 	}
@@ -247,7 +247,7 @@ func (r *keyResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 
 	_, err = organizationClient.DeleteProjectKey(projectID, state.ID.ValueString())
 	if err != nil && !common.IsNotFoundError(err) {
-		resp.Diagnostics.AddError("Error deleting project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "keys.read", "keys.write")))
+		resp.Diagnostics.AddError("Error deleting project API key", common.FormatErrorWithAuthGuidance(err, common.OrganizationCredentialGuidance("appwrite_project_key", "organization.projects.keys.read", "organization.projects.keys.write")))
 	}
 }
 
