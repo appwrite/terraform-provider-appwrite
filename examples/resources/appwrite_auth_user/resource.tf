@@ -17,6 +17,7 @@ resource "appwrite_auth_user" "jane" {
   email    = "jane@example.com"
   password = var.user_password
   prefs    = jsonencode({ theme = "dark", newsletter = true })
+  mfa      = true
 }
 
 # Migrate a user from another system without resetting their password.

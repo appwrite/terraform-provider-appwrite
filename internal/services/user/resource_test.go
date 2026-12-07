@@ -145,7 +145,7 @@ resource "appwrite_auth_user" "hash" {
 `, hash)
 }
 
-func TestAccUserResource_prefs(t *testing.T) {
+func TestAccUserResource_prefsAndMFA(t *testing.T) {
 	acceptance.ResourceTest(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.PreCheck(t) },
 		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
@@ -154,15 +154,18 @@ func TestAccUserResource_prefs(t *testing.T) {
 				Config: testAccUserPrefsConfig(""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs", "{}"),
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "mfa", "false"),
 				),
 			},
 			{
 				// jsonencode sorts keys and Appwrite keeps them in the order
 				// sent; neither is a diff.
-				Config: testAccUserPrefsConfig(`prefs = jsonencode({ theme = "dark", digest = { weekly = true }, limit = 10 })`),
+				Config: testAccUserPrefsConfig(`prefs = jsonencode({ theme = "dark", digest = { weekly = true }, limit = 10 })
+  mfa   = true`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs",
 						`{"digest":{"weekly":true},"limit":10,"theme":"dark"}`),
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "mfa", "true"),
 				),
 			},
 			{
@@ -172,9 +175,11 @@ func TestAccUserResource_prefs(t *testing.T) {
 				ImportStateVerifyIgnore: []string{"password"},
 			},
 			{
-				Config: testAccUserPrefsConfig(`prefs = "{\"theme\": \"light\"}"`),
+				Config: testAccUserPrefsConfig(`prefs = "{\"theme\": \"light\"}"
+  mfa   = false`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs", `{"theme": "light"}`),
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "mfa", "false"),
 				),
 			},
 			{

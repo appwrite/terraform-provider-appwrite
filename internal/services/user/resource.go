@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -44,6 +45,7 @@ type userResourceModel struct {
 	PasswordWOVersion types.Int64  `tfsdk:"password_wo_version"`
 	PasswordHash      types.Object `tfsdk:"password_hash"`
 	Prefs             types.String `tfsdk:"prefs"`
+	MFA               types.Bool   `tfsdk:"mfa"`
 	Status            types.Bool   `tfsdk:"status"`
 	Labels            types.List   `tfsdk:"labels"`
 	EmailVerification types.Bool   `tfsdk:"email_verification"`
@@ -122,6 +124,14 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators:    []validator.String{common.PrefsValidator{Subject: "user"}},
+			},
+			"mfa": schema.BoolAttribute{
+				Description: "Whether the user must pass a second factor, such as an authenticator app or a " +
+					"verified email or phone, when signing in. When omitted, Terraform leaves it as it is and " +
+					"reports what the server holds, including a change the user makes from a client.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"status": schema.BoolAttribute{
 				Description: "Whether the user account is enabled. Defaults to true.",
@@ -283,8 +293,15 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 			return
 		}
 	}
-	// A new user has no preferences, so only a configuration asking for
-	// some needs a request.
+	// A new user has MFA off and no preferences, so only a configuration
+	// asking for something else needs a request.
+	if !plan.MFA.IsNull() && !plan.MFA.IsUnknown() && plan.MFA.ValueBool() {
+		_, err = usersClient.UpdateMFA(userID, true)
+		if err != nil {
+			resp.Diagnostics.AddError("Error enabling user MFA", common.FormatError(err))
+			return
+		}
+	}
 	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), common.EmptyPrefs) {
 		if err = updatePrefs(usersClient, userID, plan.Prefs.ValueString()); err != nil {
 			resp.Diagnostics.AddError("Error setting user preferences", common.FormatError(err))
@@ -469,6 +486,13 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			return
 		}
 	}
+	if !plan.MFA.IsNull() && !plan.MFA.IsUnknown() && plan.MFA != current.MFA {
+		user, err = usersClient.UpdateMFA(id, plan.MFA.ValueBool())
+		if err != nil {
+			resp.Diagnostics.AddError("Error updating user MFA", common.FormatError(err))
+			return
+		}
+	}
 	// Preferences are written only when they differ from what the server
 	// holds. An omitted prefs plans as the prior value, which is what keeps a
 	// configuration that never mentions them from touching them.
@@ -542,6 +566,7 @@ func (r *userResource) mapToState(ctx context.Context, user *models.User, model 
 	model.Status = types.BoolValue(user.Status)
 	model.EmailVerification = types.BoolValue(user.EmailVerification)
 	model.PhoneVerification = types.BoolValue(user.PhoneVerification)
+	model.MFA = types.BoolValue(user.Mfa)
 
 	// Preferences already in the model are kept when they hold the same
 	// object, so the configured spelling survives a refresh.
