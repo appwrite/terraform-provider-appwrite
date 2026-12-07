@@ -176,7 +176,9 @@ func findDomainByName(client *domains.Domains, organizationID, name string) (*mo
 		return nil, err
 	}
 
-	names := []string{name}
+	// query.Equal unwraps only a []interface{}: a []string would go out as
+	// one nested value, which Appwrite refuses as an invalid query value.
+	names := []interface{}{name}
 	if lower := strings.ToLower(name); lower != name {
 		names = append(names, lower)
 	}
