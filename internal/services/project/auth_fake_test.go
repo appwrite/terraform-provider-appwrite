@@ -146,6 +146,17 @@ func (f *fakeAuthServer) supportPasswordPwned() {
 	f.addPolicy(passwordPwnedPolicyID, map[string]any{"enabled": true, "sessions": false, "users": false})
 }
 
+// supportLatestPolicies makes the fake a 2.7.0 server, with the passkey,
+// password-rotation and deny-realtime-guests policies 2.4.0, 2.5.0 and 2.7.0
+// added. passkey also reports the origins passkeys are accepted from, which
+// no route writes.
+func (f *fakeAuthServer) supportLatestPolicies() {
+	f.supportPasswordPwned()
+	f.addPolicy("passkey", map[string]any{"rpId": "", "origins": []any{}})
+	f.addPolicy("password-rotation", map[string]any{"enabled": false, "maxAge": 31536000.0})
+	f.addPolicy("deny-realtime-guests", map[string]any{"enabled": false})
+}
+
 // current returns a copy of the stored settings.
 func (f *fakeAuthServer) current() *authState {
 	f.mu.Lock()

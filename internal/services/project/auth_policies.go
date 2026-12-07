@@ -29,6 +29,11 @@ type passwordPwnedPolicy struct {
 	Users    bool `json:"users"`
 }
 
+type passwordRotationPolicy struct {
+	Enabled bool  `json:"enabled"`
+	MaxAge  int64 `json:"maxAge"`
+}
+
 type membershipPrivacyPolicy struct {
 	UserID         bool `json:"userId"`
 	UserEmail      bool `json:"userEmail"`
@@ -51,6 +56,7 @@ type authPolicies struct {
 	PasswordPersonalData bool
 	PasswordStrength     passwordStrengthPolicy
 	PasswordPwned        passwordPwnedPolicy
+	PasswordRotation     passwordRotationPolicy
 	SessionAlert         bool
 	SessionDuration      int64
 	SessionInvalidation  bool
@@ -62,20 +68,26 @@ type authPolicies struct {
 	DenyDisposableEmail  bool
 	DenyFreeEmail        bool
 	DenyCorporateEmail   bool
+	DenyRealtimeGuests   bool
+	PasskeyRPID          string
 }
 
 // Defaults of a new project, from the values Appwrite 2.2.0 writes when it
 // creates one and, for settings it does not write, the fallback its policy
-// routes report. password-pwned is from 2.3.0, which added it.
+// routes report. The policies later releases added default to what the
+// release that added them reports: password-pwned from 2.3.0, passkey from
+// 2.4.0, password-rotation from 2.5.0 and deny-realtime-guests from 2.7.0.
 const (
-	defaultPasswordStrengthMin = 8
-	defaultSessionDuration     = 31536000 // one year, in seconds
-	defaultSessionLimit        = 10
+	defaultPasswordStrengthMin    = 8
+	defaultPasswordRotationMaxAge = 31536000 // one year, in seconds
+	defaultSessionDuration        = 31536000 // one year, in seconds
+	defaultSessionLimit           = 10
 )
 
 var defaultAuthPolicies = authPolicies{
 	PasswordStrength:    passwordStrengthPolicy{Min: defaultPasswordStrengthMin},
 	PasswordPwned:       passwordPwnedPolicy{Enabled: true},
+	PasswordRotation:    passwordRotationPolicy{MaxAge: defaultPasswordRotationMaxAge},
 	SessionDuration:     defaultSessionDuration,
 	SessionInvalidation: true,
 	SessionLimit:        defaultSessionLimit,
@@ -87,6 +99,9 @@ const (
 	maxPasswordHistory    = 20
 	minPasswordStrength   = 8
 	maxPasswordStrength   = 256
+	minPasswordRotation   = 86400     // one day, in seconds
+	maxPasswordRotation   = 315360000 // ten years, in seconds
+	maxPasskeyRPIDLength  = 253
 	minSessionDuration    = 60
 	maxSessionDuration    = 31536000
 	minSessionLimit       = 1
@@ -185,7 +200,8 @@ func enabledPolicy(id string, field func(*authPolicies) *bool, update func(*sdkp
 	}
 }
 
-func numberPolicy(id, key string, field func(*authPolicies) *int64, update func(*authPoliciesClient, int64) error) policy {
+// fieldPolicy is a policy with one value under key, other than enabled.
+func fieldPolicy[T comparable](id, key string, field func(*authPolicies) *T, update func(*authPoliciesClient, T) error) policy {
 	return policy{
 		id: id,
 		decode: func(raw json.RawMessage, into *authPolicies) error {
@@ -228,7 +244,7 @@ func discard[T any](_ T, err error) error { return err }
 var policies = []policy{
 	enabledPolicy("password-dictionary", func(p *authPolicies) *bool { return &p.PasswordDictionary },
 		func(c *sdkproject.Project, v bool) error { return discard(c.UpdatePasswordDictionaryPolicy(v)) }),
-	numberPolicy("password-history", "total", func(p *authPolicies) *int64 { return &p.PasswordHistory },
+	fieldPolicy("password-history", "total", func(p *authPolicies) *int64 { return &p.PasswordHistory },
 		func(c *authPoliciesClient, v int64) error {
 			if v == 0 {
 				return c.patch("password-history", map[string]any{"total": nil})
@@ -255,17 +271,24 @@ var policies = []policy{
 				c.WithUpdatePasswordPwnedPolicyUsers(v.Users),
 			))
 		}),
+	objectPolicy("password-rotation", func(p *authPolicies) *passwordRotationPolicy { return &p.PasswordRotation },
+		func(c *sdkproject.Project, v passwordRotationPolicy) error {
+			return discard(c.UpdatePasswordRotationPolicy(
+				c.WithUpdatePasswordRotationPolicyEnabled(v.Enabled),
+				c.WithUpdatePasswordRotationPolicyMaxAge(int(v.MaxAge)),
+			))
+		}),
 	enabledPolicy("session-alert", func(p *authPolicies) *bool { return &p.SessionAlert },
 		func(c *sdkproject.Project, v bool) error { return discard(c.UpdateSessionAlertPolicy(v)) }),
-	numberPolicy("session-duration", "duration", func(p *authPolicies) *int64 { return &p.SessionDuration },
+	fieldPolicy("session-duration", "duration", func(p *authPolicies) *int64 { return &p.SessionDuration },
 		func(c *authPoliciesClient, v int64) error {
 			return discard(c.project.UpdateSessionDurationPolicy(int(v)))
 		}),
 	enabledPolicy("session-invalidation", func(p *authPolicies) *bool { return &p.SessionInvalidation },
 		func(c *sdkproject.Project, v bool) error { return discard(c.UpdateSessionInvalidationPolicy(v)) }),
-	numberPolicy("session-limit", "total", func(p *authPolicies) *int64 { return &p.SessionLimit },
+	fieldPolicy("session-limit", "total", func(p *authPolicies) *int64 { return &p.SessionLimit },
 		func(c *authPoliciesClient, v int64) error { return discard(c.project.UpdateSessionLimitPolicy(int(v))) }),
-	numberPolicy("user-limit", "total", func(p *authPolicies) *int64 { return &p.UserLimit },
+	fieldPolicy("user-limit", "total", func(p *authPolicies) *int64 { return &p.UserLimit },
 		func(c *authPoliciesClient, v int64) error { return discard(c.project.UpdateUserLimitPolicy(int(v))) }),
 	objectPolicy("membership-privacy", func(p *authPolicies) *membershipPrivacyPolicy { return &p.MembershipPrivacy },
 		func(c *sdkproject.Project, v membershipPrivacyPolicy) error {
@@ -295,6 +318,12 @@ var policies = []policy{
 		func(c *sdkproject.Project, v bool) error { return discard(c.UpdateDenyFreeEmailPolicy(v)) }),
 	enabledPolicy("deny-corporate-email", func(p *authPolicies) *bool { return &p.DenyCorporateEmail },
 		func(c *sdkproject.Project, v bool) error { return discard(c.UpdateDenyCorporateEmailPolicy(v)) }),
+	enabledPolicy("deny-realtime-guests", func(p *authPolicies) *bool { return &p.DenyRealtimeGuests },
+		func(c *sdkproject.Project, v bool) error { return discard(c.UpdateDenyRealtimeGuestsPolicy(v)) }),
+	// The list also reports the web origins passkeys are accepted from. They
+	// follow the project's platforms, and the route takes only the ID.
+	fieldPolicy("passkey", "rpId", func(p *authPolicies) *string { return &p.PasskeyRPID },
+		func(c *authPoliciesClient, v string) error { return discard(c.project.UpdatePasskeyPolicy(v)) }),
 }
 
 var policyByID = func() map[string]policy {

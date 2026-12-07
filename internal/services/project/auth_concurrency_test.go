@@ -46,7 +46,7 @@ func TestFakeLosesConcurrentWrites(t *testing.T) {
 func TestAuthSettingsWritesAreSerialized(t *testing.T) {
 	t.Parallel()
 	fake, server := newFakeAuthServer(t)
-	fake.supportPasswordPwned()
+	fake.supportLatestPolicies()
 	fake.writeDelay = 2 * time.Millisecond
 	clients := testClients(server.URL)
 

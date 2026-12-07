@@ -323,6 +323,9 @@ var resetChecks = map[string]fetchFunc{
 				continue
 			}
 			delete(policy, "$id")
+			// The origins passkeys are accepted from follow the project's
+			// platforms; the resource does not manage them.
+			delete(policy, "origins")
 			if !reflect.DeepEqual(policy, want) {
 				drift = append(drift, fmt.Sprintf("%s is %v, want %v", id, policy, want))
 			}
@@ -336,14 +339,17 @@ var resetChecks = map[string]fetchFunc{
 }
 
 // newProjectPolicies is GET /project/policies on a project Appwrite 2.2.0 has
-// just created, plus password-pwned, which 2.3.0 added. Numbers are float64
-// because that is what they decode to.
+// just created, plus the policies later releases added: password-pwned in
+// 2.3.0, passkey in 2.4.0, password-rotation in 2.5.0 and deny-realtime-guests
+// in 2.7.0. A server without one does not report it, so it is not checked
+// there. Numbers are float64 because that is what they decode to.
 var newProjectPolicies = map[string]map[string]any{
 	"password-dictionary":    {"enabled": false},
 	"password-history":       {"total": float64(0)},
 	"password-strength":      {"min": float64(8), "uppercase": false, "lowercase": false, "number": false, "symbols": false},
 	"password-personal-data": {"enabled": false},
 	"password-pwned":         {"enabled": true, "sessions": false, "users": false},
+	"password-rotation":      {"enabled": false, "maxAge": float64(31536000)},
 	"session-alert":          {"enabled": false},
 	"session-duration":       {"duration": float64(31536000)},
 	"session-invalidation":   {"enabled": true},
@@ -358,6 +364,8 @@ var newProjectPolicies = map[string]map[string]any{
 	"deny-disposable-email": {"enabled": false},
 	"deny-free-email":       {"enabled": false},
 	"deny-corporate-email":  {"enabled": false},
+	"deny-realtime-guests":  {"enabled": false},
+	"passkey":               {"rpId": ""},
 }
 
 const (
