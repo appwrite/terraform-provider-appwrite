@@ -168,6 +168,10 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetSecret(attrs["app_id"], attrs["id"])
 		return err
 	},
+	"appwrite_app_key": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetKey(attrs["app_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
