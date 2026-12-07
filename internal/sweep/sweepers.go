@@ -86,6 +86,12 @@ func Register() {
 		Name: "appwrite_monitor",
 		F:    sweepMonitors,
 	})
+	// Apps are Cloud-only. Deleting one deletes its secrets, keys and
+	// installations with it, so one sweeper covers all of them.
+	resource.AddTestSweepers("appwrite_app", &resource.Sweeper{
+		Name: "appwrite_app",
+		F:    sweepApps,
+	})
 	resource.AddTestSweepers("appwrite_backup_policy", &resource.Sweeper{
 		Name: "appwrite_backup_policy",
 		F:    sweepBackupPolicies,
@@ -462,6 +468,36 @@ func sweepMonitors(string) error {
 		e.ok()
 	}
 	return e.result("monitors")
+}
+
+func sweepApps(string) error {
+	cfg, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	svc := appwrite.NewApps(cfg.Client())
+	list, err := svc.List()
+	if err != nil {
+		// Self-hosted Appwrite has no Apps API and answers 404, which means
+		// there is nothing to sweep rather than that the sweep failed.
+		var appErr *client.AppwriteError
+		if errors.As(err, &appErr) && appErr.GetStatusCode() == 404 {
+			return nil
+		}
+		return err
+	}
+	var e errs
+	for _, a := range list.Apps {
+		if !Sweepable(a.Id, a.Name) {
+			continue
+		}
+		if _, err := svc.Delete(a.Id); err != nil {
+			e.fail("app", a.Id, err)
+			continue
+		}
+		e.ok()
+	}
+	return e.result("apps")
 }
 
 func sweepWAFRules(string) error {

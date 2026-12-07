@@ -1,0 +1,46 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Apps"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+The app and the team belong to the same project: a project's teams can install only that project's own [appwrite_app](app.md) apps, and the app must be enabled. A team can install an app once. To give an organization's authority to an app registered on the Appwrite console, use [appwrite_organization_installation](organization_installation.md) instead.
+
+The installation is granted the app's `installation_scopes` as they stand when it is created or updated; `scopes` shows what it holds. Changing the app's scopes later does not change existing installations. To keep an installation in step, replace it when they change with `lifecycle { replace_triggered_by = [appwrite_app.<name>.installation_scopes] }`, as the example does.
+
+`authorization_details` is updated in place. Appwrite treats any update as the owner consenting again: it also grants the app's current scopes and revokes the access tokens already issued for the installation. Changing `team_id` or `app_id` reinstalls the app, and destroying the resource uninstalls it, which revokes those tokens too.
+
+Apps are available on Appwrite Cloud only. A standard project API key with `teams.read` and `teams.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project, team and installation ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `project_id` is configured on the provider, the team and installation ID alone can be used:
+
+```shell
+terraform import appwrite_auth_team_installation.reports team-id/installation-id
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_app](app.md) - Manage the app and the scopes it asks for
+- [appwrite_app_key](app_key.md) - Create the key the app lists its installations with
+- [appwrite_auth_team](auth_team.md) - Manage the team

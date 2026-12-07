@@ -1,0 +1,1 @@
+terraform import appwrite_organization_installation.ci organization-id/installation-id

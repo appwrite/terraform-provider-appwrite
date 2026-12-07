@@ -130,6 +130,194 @@
         }
       }
     },
+    "appwrite_app": {
+      "version": 0,
+      "attributes": {
+        "client_uri": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "contacts": {
+          "type": "tftypes.List[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "data_deletion_url": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "description": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "device_flow": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "enabled": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "images": {
+          "type": "tftypes.List[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "installation_redirect_url": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "installation_scopes": {
+          "type": "tftypes.Set[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "labels": {
+          "type": "tftypes.Set[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "logo_uri": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "post_logout_redirect_uris": {
+          "type": "tftypes.List[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "privacy_policy_url": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "redirect_uris": {
+          "type": "tftypes.List[tftypes.String]",
+          "required": true
+        },
+        "support_url": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "tagline": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "tags": {
+          "type": "tftypes.List[tftypes.String]",
+          "optional": true,
+          "computed": true
+        },
+        "team_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "terms_url": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "type": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_app_key": {
+      "version": 0,
+      "attributes": {
+        "app_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "hint": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "secret": {
+          "type": "tftypes.String",
+          "computed": true,
+          "sensitive": true
+        }
+      }
+    },
+    "appwrite_app_secret": {
+      "version": 0,
+      "attributes": {
+        "app_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "hint": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "secret": {
+          "type": "tftypes.String",
+          "computed": true,
+          "sensitive": true
+        }
+      }
+    },
     "appwrite_auth_team": {
       "version": 0,
       "attributes": {
@@ -159,6 +347,44 @@
         "roles": {
           "type": "tftypes.List[tftypes.String]",
           "optional": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_auth_team_installation": {
+      "version": 0,
+      "attributes": {
+        "app_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "authorization_details": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "scopes": {
+          "type": "tftypes.Set[tftypes.String]",
+          "computed": true
+        },
+        "team_id": {
+          "type": "tftypes.String",
+          "required": true
         },
         "updated_at": {
           "type": "tftypes.String",
@@ -2383,6 +2609,40 @@
         "read_write_splitting": {
           "type": "tftypes.Bool",
           "optional": true,
+          "computed": true
+        }
+      }
+    },
+    "appwrite_organization_installation": {
+      "version": 0,
+      "attributes": {
+        "app_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "authorization_details": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "organization_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "scopes": {
+          "type": "tftypes.Set[tftypes.String]",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
           "computed": true
         }
       }

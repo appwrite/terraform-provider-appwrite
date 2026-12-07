@@ -158,6 +158,26 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetAnnotation(attrs["property_id"], attrs["id"])
 		return err
 	},
+	"appwrite_app": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).Get(attrs["id"])
+		return err
+	},
+	// A secret of a deleted app reads as app_not_found, a 404 like
+	// app_secret_not_found, so this holds whichever went first.
+	"appwrite_app_secret": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetSecret(attrs["app_id"], attrs["id"])
+		return err
+	},
+	"appwrite_app_key": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetKey(attrs["app_id"], attrs["id"])
+		return err
+	},
+	// An installation on a deleted team reads as team_not_found, a 404 like
+	// app_installation_not_found, so this holds whichever went first.
+	"appwrite_auth_team_installation": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewTeams(projectScoped(t, attrs)).GetInstallation(attrs["team_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
@@ -180,6 +200,10 @@ var destroyChecks = map[string]fetchFunc{
 	},
 	"appwrite_organization_membership": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetMembership(attrs["id"])
+		return err
+	},
+	"appwrite_organization_installation": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetInstallation(attrs["id"])
 		return err
 	},
 	"appwrite_project_mock_phone": func(t *testing.T, attrs map[string]string) error {

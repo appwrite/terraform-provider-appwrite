@@ -1,0 +1,43 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Apps"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+An app key authenticates the app itself rather than its users, so any app can have keys, `public` ones included. It is for listing the app's installations and creating access tokens that act on the teams that installed it. An app can hold several keys at once, which is how a key is rotated without downtime: add a second `appwrite_app_key`, deploy the backend with it, then remove the first.
+
+The secret is kept in state, marked sensitive. Appwrite returns it on every read to a project key with the `apps.write` scope, so an imported key has its secret too. Every argument forces a new key, and destroying the resource revokes the old one.
+
+Apps are available on Appwrite Cloud only. A standard project API key with `apps.read` and `apps.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project, app and key ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `project_id` is configured on the provider, the app and key ID alone can be used:
+
+```shell
+terraform import appwrite_app_key.dashboard dashboard/key-id
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_app](app.md) - Manage the app the key belongs to
+- [appwrite_auth_team_installation](auth_team_installation.md) - Install the app on a team

@@ -1,0 +1,42 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Apps"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+`app_id` names an app registered on the Appwrite console, such as an integration another organization publishes, and it must be enabled. Apps created in a project with [appwrite_app](app.md) belong to that project and are installed on its teams with [appwrite_auth_team_installation](auth_team_installation.md) instead. An organization can install an app once.
+
+The installation is granted the scopes the app asks for when it is created or updated; `scopes` shows what it holds, and they are not refreshed when the app's developer changes what it asks for. `authorization_details` is updated in place; the Appwrite Console stores the projects it authorizes there, as `{ type = "project", identifiers = [...] }` entries. Appwrite treats any update as the owner consenting again: it also grants the app's current scopes and revokes the access tokens already issued for the installation. Changing `app_id` reinstalls the app, and destroying the resource uninstalls it, which revokes those tokens too.
+
+An organization API key with `organization.installations.read` and `organization.installations.write` scopes is required. Configure it with the provider's `organization_api_key` attribute or `APPWRITE_ORGANIZATION_API_KEY`, and set `organization_id` on the provider or on this resource. Installing delegates the organization's authority, so Appwrite accepts only a key an organization owner created: a key issued before Appwrite recorded who creates keys has to be replaced first.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with an organization and installation ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `organization_id` is configured on the provider, the installation ID alone can be used:
+
+```shell
+terraform import appwrite_organization_installation.ci installation-id
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_auth_team_installation](auth_team_installation.md) - Install a project's own app on one of its teams

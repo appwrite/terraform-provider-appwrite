@@ -131,6 +131,20 @@ make acceptance-test TESTARGS='-run TestAccOrganizationMembership'
 
 Without it, the test skips.
 
+#### Organization installation tests
+
+An organization installs apps registered on the Appwrite console, which no
+provider resource creates, so `appwrite_organization_installation`'s test
+installs one you name. It must be enabled and not yet installed on the
+organization, and it runs on Appwrite Cloud with an organization key an owner
+created:
+
+```bash
+export APPWRITE_CLOUD_TESTS=1
+export APPWRITE_TEST_CONSOLE_APP_ID="console-app-id"
+make acceptance-test TESTARGS='-run TestAccOrganizationInstallation'
+```
+
 ### Linting
 
 ```bash

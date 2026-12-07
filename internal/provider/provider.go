@@ -18,6 +18,7 @@ import (
 
 	"github.com/appwrite/terraform-provider-appwrite/internal/common"
 	analyticssvc "github.com/appwrite/terraform-provider-appwrite/internal/services/analytics"
+	appsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/app"
 	backupsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/backup"
 	bucketsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/bucket"
 	columnsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/column"
@@ -251,6 +252,11 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		usersvc.NewTargetResource,
 		teamsvc.NewTeamResource,
 		teamsvc.NewMembershipResource,
+		appsvc.NewAppResource,
+		appsvc.NewSecretResource,
+		appsvc.NewKeyResource,
+		appsvc.NewTeamInstallationResource,
+		appsvc.NewOrganizationInstallationResource,
 		backupsvc.NewPolicyResource,
 		rowsvc.NewRowResource,
 		webhooksvc.NewWebhookResource,
