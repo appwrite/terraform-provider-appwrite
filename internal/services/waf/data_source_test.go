@@ -54,3 +54,35 @@ data "appwrite_waf_rule" "test" {
 		},
 	})
 }
+
+// A password challenge reports its attempt limits, never its password.
+func TestAccWAFRuleDataSource_passwordChallenge(t *testing.T) {
+	const name = "data.appwrite_waf_rule.test"
+
+	acceptance.ResourceTest(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.CloudPreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPasswordChallengeConfig(`challenge_type    = "password"
+  password          = "tf-acc-test-password"
+  attempts          = 4
+  attempts_interval = 120`) + `
+data "appwrite_waf_rule" "test" {
+  id = appwrite_waf_rule.test.id
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "type", "challenge"),
+					resource.TestCheckResourceAttr(name, "challenge_type", "password"),
+					resource.TestCheckResourceAttr(name, "resource_type", "sites"),
+					resource.TestCheckResourceAttrPair(name, "resource_id", "appwrite_site.test", "id"),
+					resource.TestCheckResourceAttr(name, "attempts", "4"),
+					resource.TestCheckResourceAttr(name, "attempts_interval", "120"),
+					resource.TestCheckNoResourceAttr(name, "difficulty"),
+					resource.TestCheckNoResourceAttr(name, "password"),
+				),
+			},
+		},
+	})
+}
