@@ -116,6 +116,21 @@ export APPWRITE_PROJECT_KEY_ID="existing-key-id"
 Without it, the import/update test skips; the test asserting that creation fails
 runs either way.
 
+#### Organization membership tests
+
+A membership given by email creates an Appwrite account for an address that
+has none, and an organization key cannot delete accounts, so the
+`appwrite_organization_membership` test adds an existing account by ID instead.
+Name one that is not a member of `APPWRITE_ORGANIZATION_ID`:
+
+```bash
+export APPWRITE_CLOUD_TESTS=1
+export APPWRITE_TEST_ORGANIZATION_MEMBER_ID="existing-account-id"
+make acceptance-test TESTARGS='-run TestAccOrganizationMembership'
+```
+
+Without it, the test skips.
+
 ### Linting
 
 ```bash

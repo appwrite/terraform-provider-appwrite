@@ -78,6 +78,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewStorage(projectScoped(t, attrs)).GetFile(attrs["bucket_id"], attrs["id"])
 		return err
 	},
+	// A token outlives its file and bucket, so this holds whichever the
+	// destroy reached first.
+	"appwrite_storage_file_token": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewTokens(projectScoped(t, attrs)).Get(attrs["id"])
+		return err
+	},
 	"appwrite_function": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewFunctions(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
@@ -146,6 +152,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetProperty(attrs["id"])
 		return err
 	},
+	// An annotation of a deleted property reads as not found, so this holds
+	// whichever went first.
+	"appwrite_analytics_annotation": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetAnnotation(attrs["property_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
@@ -164,6 +176,10 @@ var destroyChecks = map[string]fetchFunc{
 	},
 	"appwrite_escalation": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetEscalation(attrs["id"])
+		return err
+	},
+	"appwrite_organization_membership": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetMembership(attrs["id"])
 		return err
 	},
 	"appwrite_project_mock_phone": func(t *testing.T, attrs map[string]string) error {

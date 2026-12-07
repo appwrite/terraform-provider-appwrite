@@ -39,6 +39,9 @@ func Register() {
 		Name: "appwrite_messaging_provider",
 		F:    sweepProviders,
 	})
+	// Files go with their bucket. Their tokens outlive it, but Appwrite lists
+	// tokens only by bucket and file, so once the bucket is gone there is no
+	// way to find them; they count against no limit, so none is swept.
 	resource.AddTestSweepers("appwrite_storage_bucket", &resource.Sweeper{
 		Name: "appwrite_storage_bucket",
 		F:    sweepBuckets,
@@ -71,6 +74,7 @@ func Register() {
 	})
 	// Analytics is Cloud-only too, and a plan caps how many properties a
 	// project can hold, so a leftover one can fail the next run's create.
+	// Annotations are deleted with their property.
 	resource.AddTestSweepers("appwrite_analytics_property", &resource.Sweeper{
 		Name: "appwrite_analytics_property",
 		F:    sweepAnalyticsProperties,

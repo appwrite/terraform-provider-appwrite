@@ -30,6 +30,7 @@ import (
 	functionsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/function"
 	indexsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/index"
 	monitorsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/monitor"
+	organizationsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/organization"
 	projectsvc "github.com/appwrite/terraform-provider-appwrite/internal/services/project"
 	providersvc "github.com/appwrite/terraform-provider-appwrite/internal/services/provider"
 	proxysvc "github.com/appwrite/terraform-provider-appwrite/internal/services/proxy"
@@ -231,12 +232,14 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		proxysvc.NewRuleResource,
 		wafsvc.NewRuleResource,
 		analyticssvc.NewPropertyResource,
+		analyticssvc.NewAnnotationResource,
 		monitorsvc.NewMonitorResource,
 		domainsvc.NewDomainResource,
 		domainsvc.NewRecordResource,
 		domainsvc.NewNameserversResource,
 		domainsvc.NewVerificationResource,
 		escalationsvc.NewEscalationResource,
+		organizationsvc.NewMembershipResource,
 		databasesvc.NewDatabaseResource,
 		tablesvc.NewTableResource,
 		columnsvc.NewColumnResource,
@@ -253,6 +256,7 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		webhooksvc.NewWebhookResource,
 		subscribersvc.NewSubscriberResource,
 		filesvc.NewFileResource,
+		filesvc.NewTokenResource,
 		functionsvc.NewFunctionResource,
 		functionsvc.NewVariableResource,
 		sitesvc.NewSiteResource,
