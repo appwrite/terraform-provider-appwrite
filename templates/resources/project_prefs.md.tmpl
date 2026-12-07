@@ -1,0 +1,46 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Projects"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+Appwrite does not act on the preferences. They hold your own settings for the project, which your code can read back with `GET /v1/project/prefs`. The object replaces the project's whole set: a key added outside Terraform is removed on the next apply unless the configuration has it too.
+
+A standard project API key with `project.read` and `project.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+~> **Note:** The preferences are stored as plain JSON, in Terraform state and in the project. Do not put secrets in them.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project ID:
+
+{{ codefile "shell" .ImportFile }}
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_project_prefs.example
+  id = "project-id"
+}
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_project_labels](project_labels.md) - Manage a project's labels
+- [appwrite_project](project.md) - Manage projects

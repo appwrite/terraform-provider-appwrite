@@ -1,0 +1,1 @@
+terraform import appwrite_project_prefs.example project-id

@@ -1,0 +1,44 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Projects"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+The labels replace the project's whole list: a label added in the Console is removed on the next apply unless the configuration has it too. Order does not matter, and Appwrite drops duplicates.
+
+A standard project API key with `project.read` and `project.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`. `appwrite_project` cannot set labels: the organization route it uses changes only the name, and the labels route does not accept an organization key.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project ID:
+
+{{ codefile "shell" .ImportFile }}
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_project_labels.example
+  id = "project-id"
+}
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_project](project.md) - Manage projects
+- [appwrite_project_prefs](project_prefs.md) - Manage a project's preferences

@@ -304,6 +304,30 @@ var resetChecks = map[string]fetchFunc{
 		}
 		return nil
 	},
+	"appwrite_project_labels": func(t *testing.T, attrs map[string]string) error {
+		project, err := appwrite.NewProject(projectScoped(t, attrs)).Get()
+		if err != nil {
+			return fmt.Errorf("reading the project: %s", common.FormatError(err))
+		}
+		if len(project.Labels) > 0 {
+			return fmt.Errorf("the project still has labels %v", project.Labels)
+		}
+		return nil
+	},
+	"appwrite_project_prefs": func(t *testing.T, attrs map[string]string) error {
+		prefs, err := appwrite.NewProject(projectScoped(t, attrs)).GetPrefs()
+		if err != nil {
+			return fmt.Errorf("reading the project's preferences: %s", common.FormatError(err))
+		}
+		var raw json.RawMessage
+		if err := prefs.Decode(&raw); err != nil {
+			return err
+		}
+		if trimmed := strings.TrimSpace(string(raw)); trimmed != "{}" && trimmed != "[]" {
+			return fmt.Errorf("the project still has preferences %s", trimmed)
+		}
+		return nil
+	},
 	"appwrite_project_auth_policies": func(t *testing.T, attrs map[string]string) error {
 		list, err := appwrite.NewProject(projectScoped(t, attrs)).ListPolicies()
 		if err != nil {
