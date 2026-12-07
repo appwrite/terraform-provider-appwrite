@@ -10,6 +10,7 @@ import (
 
 	"github.com/appwrite/sdk-for-go/v7/apps"
 	"github.com/appwrite/sdk-for-go/v7/appwrite"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type capturedRequest struct {
@@ -165,6 +166,35 @@ func TestConfigurableLabels(t *testing.T) {
 	} {
 		if got := configurableLabels(tc.in); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("configurableLabels(%v) = %v, want %v", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestMapCredentialKeepsSecret checks that a read sending no secret, as every
+// read of a client secret does, keeps the one in state, and that one sending a
+// secret replaces it.
+func TestMapCredentialKeepsSecret(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		prior types.String
+		sent  string
+		want  types.String
+	}{
+		{name: "kept", prior: types.StringValue("plaintext"), want: types.StringValue("plaintext")},
+		{name: "imported", prior: types.StringNull(), want: types.StringNull()},
+		{name: "unknown", prior: types.StringUnknown(), want: types.StringNull()},
+		{name: "sent", prior: types.StringNull(), sent: "plaintext", want: types.StringValue("plaintext")},
+		{name: "replaced", prior: types.StringValue("stale"), sent: "plaintext", want: types.StringValue("plaintext")},
+	} {
+		model := credentialResourceModel{Secret: tc.prior}
+		mapCredentialToState(credential{id: "id", appID: "app", secret: tc.sent, hint: "intext"}, &model)
+		if !model.Secret.Equal(tc.want) {
+			t.Errorf("%s: secret = %s, want %s", tc.name, model.Secret, tc.want)
+		}
+		if model.Hint.ValueString() != "intext" || model.AppID.ValueString() != "app" {
+			t.Errorf("%s: hint %s, app_id %s not copied", tc.name, model.Hint, model.AppID)
 		}
 	}
 }

@@ -162,6 +162,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewApps(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
 	},
+	// A secret of a deleted app reads as app_not_found, a 404 like
+	// app_secret_not_found, so this holds whichever went first.
+	"appwrite_app_secret": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetSecret(attrs["app_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err

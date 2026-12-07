@@ -253,6 +253,7 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		teamsvc.NewTeamResource,
 		teamsvc.NewMembershipResource,
 		appsvc.NewAppResource,
+		appsvc.NewSecretResource,
 		backupsvc.NewPolicyResource,
 		rowsvc.NewRowResource,
 		webhooksvc.NewWebhookResource,
