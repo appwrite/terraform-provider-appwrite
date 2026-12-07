@@ -182,12 +182,8 @@ func (d *ruleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 // none. Domain names are case-insensitive, so the lowercase spelling is
 // matched too.
 func findRuleByDomain(client *proxy.Proxy, domain string) (*models.ProxyRule, error) {
-	domains := []string{domain}
-	if lower := strings.ToLower(domain); lower != domain {
-		domains = append(domains, lower)
-	}
 	list, err := client.ListRules(client.WithListRulesQueries([]string{
-		query.Equal("domain", domains),
+		domainQuery(domain),
 		query.Limit(1),
 	}))
 	if err != nil {
@@ -197,4 +193,17 @@ func findRuleByDomain(client *proxy.Proxy, domain string) (*models.ProxyRule, er
 		return nil, nil
 	}
 	return &list.Rules[0], nil
+}
+
+// domainQuery matches a rule on domain in the spelling given or in lowercase.
+//
+// The values are passed as []interface{} because query.Equal unwraps only that
+// type: any other slice, such as a []string, is wrapped as a single value, and
+// Appwrite rejects the nested list as an invalid query value.
+func domainQuery(domain string) string {
+	values := []interface{}{domain}
+	if lower := strings.ToLower(domain); lower != domain {
+		values = append(values, lower)
+	}
+	return query.Equal("domain", values)
 }
