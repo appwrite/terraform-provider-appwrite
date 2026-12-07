@@ -41,18 +41,19 @@ func TestFakeLosesConcurrentWrites(t *testing.T) {
 	}
 }
 
-// TestAuthSettingsWritesAreSerialized applies auth methods, policies and ten
-// mock numbers at once, as Terraform would, and checks every change survived.
+// TestAuthSettingsWritesAreSerialized applies auth methods, policies, LDAP and
+// ten mock numbers at once, as Terraform would, and checks every change
+// survived.
 func TestAuthSettingsWritesAreSerialized(t *testing.T) {
 	t.Parallel()
 	fake, server := newFakeAuthServer(t)
-	fake.supportPasswordPwned()
+	fake.supportLatestPolicies()
 	fake.writeDelay = 2 * time.Millisecond
 	clients := testClients(server.URL)
 
 	const phones = 10
 	var wg sync.WaitGroup
-	errs := make(chan string, phones+2)
+	errs := make(chan string, phones+3)
 	for i := range phones {
 		wg.Add(1)
 		go func() {
@@ -62,7 +63,14 @@ func TestAuthSettingsWritesAreSerialized(t *testing.T) {
 			errs <- errText
 		}()
 	}
-	wg.Add(2)
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		c := newCRUD(t, NewLDAPResource(), clients)
+		plan := ldapPlan(t, "ldap.example.com")
+		_, errText := c.createWithConfig(plan, withPassword(plan, "secret"))
+		errs <- errText
+	}()
 	go func() {
 		defer wg.Done()
 		c := newCRUD(t, NewAuthMethodsResource(), clients)
@@ -91,6 +99,9 @@ func TestAuthSettingsWritesAreSerialized(t *testing.T) {
 		t.Error("two writes to the project's auth settings were in flight at once")
 	}
 	got := fake.current()
+	if hosts, _ := got.ldap["hosts"].([]any); !got.ldapEnabled || len(hosts) != 1 {
+		t.Errorf("LDAP enabled=%t hosts=%v, want it enabled on ldap.example.com", got.ldapEnabled, got.ldap["hosts"])
+	}
 	if len(got.mocks) != phones {
 		t.Errorf("%d mock numbers stored, want %d", len(got.mocks), phones)
 	}

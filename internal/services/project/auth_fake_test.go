@@ -62,14 +62,19 @@ type authState struct {
 	policies map[string]map[string]any
 	order    []string
 	mocks    map[string]map[string]any
+	// ldap is the LDAP configuration, which lives in the same attribute.
+	ldap        map[string]any
+	ldapEnabled bool
 }
 
 func (s *authState) clone() *authState {
 	c := &authState{
-		methods:  make(map[string]bool, len(s.methods)),
-		policies: make(map[string]map[string]any, len(s.policies)),
-		order:    append([]string(nil), s.order...),
-		mocks:    make(map[string]map[string]any, len(s.mocks)),
+		methods:     make(map[string]bool, len(s.methods)),
+		policies:    make(map[string]map[string]any, len(s.policies)),
+		order:       append([]string(nil), s.order...),
+		mocks:       make(map[string]map[string]any, len(s.mocks)),
+		ldap:        copyFields(s.ldap),
+		ldapEnabled: s.ldapEnabled,
 	}
 	for k, v := range s.methods {
 		c.methods[k] = v
@@ -146,6 +151,17 @@ func (f *fakeAuthServer) supportPasswordPwned() {
 	f.addPolicy(passwordPwnedPolicyID, map[string]any{"enabled": true, "sessions": false, "users": false})
 }
 
+// supportLatestPolicies makes the fake a 2.7.0 server, with the passkey,
+// password-rotation and deny-realtime-guests policies 2.4.0, 2.5.0 and 2.7.0
+// added. passkey also reports the origins passkeys are accepted from, which
+// no route writes.
+func (f *fakeAuthServer) supportLatestPolicies() {
+	f.supportPasswordPwned()
+	f.addPolicy("passkey", map[string]any{"rpId": "", "origins": []any{}})
+	f.addPolicy("password-rotation", map[string]any{"enabled": false, "maxAge": 31536000.0})
+	f.addPolicy("deny-realtime-guests", map[string]any{"enabled": false})
+}
+
 // current returns a copy of the stored settings.
 func (f *fakeAuthServer) current() *authState {
 	f.mu.Lock()
@@ -213,6 +229,17 @@ func (f *fakeAuthServer) handle(s *authState, w http.ResponseWriter, r *http.Req
 	path := strings.TrimPrefix(r.URL.Path, "/v1")
 	switch {
 	case r.Method == http.MethodGet && path == "/project":
+		f.respond(w, http.StatusOK, s.project())
+
+	case r.Method == http.MethodPatch && path == "/project/ldap":
+		for key, value := range body {
+			if key != "enabled" && key != "bindPassword" && value != nil {
+				s.ldap[key] = value
+			}
+		}
+		if enabled, sent := body["enabled"].(bool); sent {
+			s.ldapEnabled = enabled
+		}
 		f.respond(w, http.StatusOK, s.project())
 
 	case r.Method == http.MethodPatch && strings.HasPrefix(path, "/project/auth-methods/"):
@@ -306,7 +333,9 @@ func (s *authState) project() map[string]any {
 	for _, method := range authMethods {
 		methods = append(methods, map[string]any{"$id": method.id, "enabled": s.methods[method.id]})
 	}
-	return map[string]any{"$id": fakeProjectID, "name": "Fake", "authMethods": methods}
+	project := map[string]any{"$id": fakeProjectID, "name": "Fake", "authMethods": methods}
+	addLDAPFields(project, s.ldap, s.ldapEnabled)
+	return project
 }
 
 func (s *authState) policy(id string) map[string]any {

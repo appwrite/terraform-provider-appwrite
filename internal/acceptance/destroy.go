@@ -140,6 +140,10 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewProxy(projectScoped(t, attrs)).GetRule(attrs["id"])
 		return err
 	},
+	"appwrite_project_environment": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewProject(projectScoped(t, attrs)).GetEnvironment(attrs["id"])
+		return err
+	},
 	"appwrite_project_platform": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewProject(projectScoped(t, attrs)).GetPlatform(attrs["id"])
 		return err
@@ -304,6 +308,59 @@ var resetChecks = map[string]fetchFunc{
 		}
 		return nil
 	},
+	"appwrite_project_ldap": func(t *testing.T, attrs map[string]string) error {
+		p, err := appwrite.NewProject(projectScoped(t, attrs)).Get()
+		if err != nil {
+			return fmt.Errorf("reading the project: %s", common.FormatError(err))
+		}
+		var set []string
+		if p.LdapEnabled {
+			set = append(set, "enabled")
+		}
+		if len(p.LdapHosts) > 0 {
+			set = append(set, "hosts")
+		}
+		for name, value := range map[string]string{
+			"base_dn":           p.LdapBaseDn,
+			"bind_dn":           p.LdapBindDn,
+			"certificate":       p.LdapCertificate,
+			"required_group_dn": p.LdapRequiredGroupDn,
+			"phone_attribute":   p.LdapPhoneAttribute,
+		} {
+			if value != "" {
+				set = append(set, name)
+			}
+		}
+		if len(set) > 0 {
+			sort.Strings(set)
+			return fmt.Errorf("LDAP still has %s set", strings.Join(set, ", "))
+		}
+		return nil
+	},
+	"appwrite_project_labels": func(t *testing.T, attrs map[string]string) error {
+		project, err := appwrite.NewProject(projectScoped(t, attrs)).Get()
+		if err != nil {
+			return fmt.Errorf("reading the project: %s", common.FormatError(err))
+		}
+		if len(project.Labels) > 0 {
+			return fmt.Errorf("the project still has labels %v", project.Labels)
+		}
+		return nil
+	},
+	"appwrite_project_prefs": func(t *testing.T, attrs map[string]string) error {
+		prefs, err := appwrite.NewProject(projectScoped(t, attrs)).GetPrefs()
+		if err != nil {
+			return fmt.Errorf("reading the project's preferences: %s", common.FormatError(err))
+		}
+		var raw json.RawMessage
+		if err := prefs.Decode(&raw); err != nil {
+			return err
+		}
+		if trimmed := strings.TrimSpace(string(raw)); trimmed != "{}" && trimmed != "[]" {
+			return fmt.Errorf("the project still has preferences %s", trimmed)
+		}
+		return nil
+	},
 	"appwrite_project_auth_policies": func(t *testing.T, attrs map[string]string) error {
 		list, err := appwrite.NewProject(projectScoped(t, attrs)).ListPolicies()
 		if err != nil {
@@ -323,6 +380,9 @@ var resetChecks = map[string]fetchFunc{
 				continue
 			}
 			delete(policy, "$id")
+			// The origins passkeys are accepted from follow the project's
+			// platforms; the resource does not manage them.
+			delete(policy, "origins")
 			if !reflect.DeepEqual(policy, want) {
 				drift = append(drift, fmt.Sprintf("%s is %v, want %v", id, policy, want))
 			}
@@ -336,14 +396,17 @@ var resetChecks = map[string]fetchFunc{
 }
 
 // newProjectPolicies is GET /project/policies on a project Appwrite 2.2.0 has
-// just created, plus password-pwned, which 2.3.0 added. Numbers are float64
-// because that is what they decode to.
+// just created, plus the policies later releases added: password-pwned in
+// 2.3.0, passkey in 2.4.0, password-rotation in 2.5.0 and deny-realtime-guests
+// in 2.7.0. A server without one does not report it, so it is not checked
+// there. Numbers are float64 because that is what they decode to.
 var newProjectPolicies = map[string]map[string]any{
 	"password-dictionary":    {"enabled": false},
 	"password-history":       {"total": float64(0)},
 	"password-strength":      {"min": float64(8), "uppercase": false, "lowercase": false, "number": false, "symbols": false},
 	"password-personal-data": {"enabled": false},
 	"password-pwned":         {"enabled": true, "sessions": false, "users": false},
+	"password-rotation":      {"enabled": false, "maxAge": float64(31536000)},
 	"session-alert":          {"enabled": false},
 	"session-duration":       {"duration": float64(31536000)},
 	"session-invalidation":   {"enabled": true},
@@ -358,6 +421,8 @@ var newProjectPolicies = map[string]map[string]any{
 	"deny-disposable-email": {"enabled": false},
 	"deny-free-email":       {"enabled": false},
 	"deny-corporate-email":  {"enabled": false},
+	"deny-realtime-guests":  {"enabled": false},
+	"passkey":               {"rpId": ""},
 }
 
 const (

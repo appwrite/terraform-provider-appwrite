@@ -167,6 +167,103 @@ resource "appwrite_project_auth_policies" "test" {
 	})
 }
 
+// TestAccProjectAuthPolicies_rotationRealtimeAndPasskey covers the policies
+// Appwrite 2.4.0 to 2.7.0 added. Password rotation can refuse a sign-in and
+// denying realtime guests cuts off every guest subscription in the project,
+// so like the user validation test it needs a project of its own.
+func TestAccProjectAuthPolicies_rotationRealtimeAndPasskey(t *testing.T) {
+	config := `
+resource "appwrite_project_auth_policies" "test" {
+  password_rotation = {
+    enabled = true
+    max_age = 86400
+  }
+
+  deny_realtime_guests = true
+  passkey_rp_id        = "tf-acc-test.example.com"
+}
+`
+	// Left out, all three go back to their defaults, the relying party ID
+	// included: no user has a passkey to keep it in place.
+	reduced := `
+resource "appwrite_project_auth_policies" "test" {}
+`
+	acceptance.ResourceTest(t, resource.TestCase{
+		PreCheck: func() {
+			acceptance.ExclusiveProjectPreCheck(t)
+			if version, ok := acceptance.ServerVersionAtLeast(t, "2.7.0"); !ok {
+				t.Skipf("Appwrite %s is older than 2.7.0, which added deny-realtime-guests", version)
+			}
+		},
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(authPolicies, "password_rotation.enabled", "true"),
+					resource.TestCheckResourceAttr(authPolicies, "password_rotation.max_age", "86400"),
+					resource.TestCheckResourceAttr(authPolicies, "deny_realtime_guests", "true"),
+					resource.TestCheckResourceAttr(authPolicies, "passkey_rp_id", "tf-acc-test.example.com"),
+					checkPoliciesOnServer(t, map[string]map[string]any{
+						"password-rotation":    {"enabled": true, "maxAge": 86400.0},
+						"deny-realtime-guests": {"enabled": true},
+					}),
+					checkPasskeyRPIDOnServer(t, "tf-acc-test.example.com"),
+				),
+			},
+			{
+				ResourceName:      authPolicies,
+				ImportState:       true,
+				ImportStateId:     os.Getenv("APPWRITE_PROJECT_ID"),
+				ImportStateVerify: true,
+			},
+			{
+				Config: reduced,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(authPolicies, "password_rotation.enabled", "false"),
+					resource.TestCheckResourceAttr(authPolicies, "password_rotation.max_age", "31536000"),
+					resource.TestCheckResourceAttr(authPolicies, "deny_realtime_guests", "false"),
+					resource.TestCheckResourceAttr(authPolicies, "passkey_rp_id", ""),
+					checkPoliciesOnServer(t, map[string]map[string]any{
+						"password-rotation":    {"enabled": false, "maxAge": 31536000.0},
+						"deny-realtime-guests": {"enabled": false},
+					}),
+					checkPasskeyRPIDOnServer(t, ""),
+				),
+			},
+			acceptance.ExpectEmptyPlanAfterApply(reduced),
+		},
+	})
+}
+
+// checkPasskeyRPIDOnServer compares the passkey policy's relying party ID.
+// The policy also reports the origins passkeys are accepted from, which
+// follow the project's platforms, so checkPoliciesOnServer cannot compare it
+// whole.
+func checkPasskeyRPIDOnServer(t *testing.T, want string) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		list, err := appwrite.NewProject(acceptance.ProjectClient(t)).ListPolicies()
+		if err != nil {
+			return err
+		}
+		var decoded struct {
+			Policies []map[string]any `json:"policies"`
+		}
+		if err := list.Decode(&decoded); err != nil {
+			return err
+		}
+		for _, policy := range decoded.Policies {
+			if policy["$id"] == "passkey" {
+				if policy["rpId"] != want {
+					return fmt.Errorf("passkey rpId is %v on the server, want %q", policy["rpId"], want)
+				}
+				return nil
+			}
+		}
+		return fmt.Errorf("the server reports no passkey policy")
+	}
+}
+
 // checkPoliciesOnServer compares the named policies as Appwrite reports them,
 // independently of the resource's own Read.
 func checkPoliciesOnServer(t *testing.T, want map[string]map[string]any) resource.TestCheckFunc {

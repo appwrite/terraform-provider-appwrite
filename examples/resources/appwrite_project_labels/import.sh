@@ -1,0 +1,1 @@
+terraform import appwrite_project_labels.example project-id

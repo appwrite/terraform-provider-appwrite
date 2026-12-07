@@ -3308,6 +3308,11 @@
           "optional": true,
           "computed": true
         },
+        "deny_realtime_guests": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
         "id": {
           "type": "tftypes.String",
           "computed": true
@@ -3374,6 +3379,11 @@
           "optional": true,
           "computed": true
         },
+        "passkey_rp_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
         "password_dictionary": {
           "type": "tftypes.Bool",
           "optional": true,
@@ -3407,6 +3417,22 @@
         },
         "password_pwned.users": {
           "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "password_rotation": {
+          "type": "object",
+          "nesting": "single",
+          "optional": true,
+          "computed": true
+        },
+        "password_rotation.enabled": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "password_rotation.max_age": {
+          "type": "tftypes.Number",
           "optional": true,
           "computed": true
         },
@@ -3519,6 +3545,37 @@
         }
       }
     },
+    "appwrite_project_environment": {
+      "version": 0,
+      "attributes": {
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "resources": {
+          "type": "tftypes.Set[tftypes.String]",
+          "optional": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_project_key": {
       "version": 0,
       "attributes": {
@@ -3568,6 +3625,117 @@
         },
         "updated_at": {
           "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_project_labels": {
+      "version": 0,
+      "attributes": {
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "labels": {
+          "type": "tftypes.Set[tftypes.String]",
+          "required": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        }
+      }
+    },
+    "appwrite_project_ldap": {
+      "version": 0,
+      "attributes": {
+        "base_dn": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "bind_dn": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "bind_password_wo": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true,
+          "write_only": true
+        },
+        "bind_password_wo_version": {
+          "type": "tftypes.Number",
+          "optional": true
+        },
+        "certificate": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "email_attribute": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "enabled": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "encryption": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "hosts": {
+          "type": "tftypes.List[tftypes.String]",
+          "required": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id_attribute": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "name_attribute": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "phone_attribute": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "port": {
+          "type": "tftypes.Number",
+          "optional": true,
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "required_group_dn": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "timeout": {
+          "type": "tftypes.Number",
+          "optional": true,
+          "computed": true
+        },
+        "user_filter": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "verification": {
+          "type": "tftypes.Bool",
+          "optional": true,
           "computed": true
         }
       }
@@ -3754,6 +3922,24 @@
         },
         "updated_at": {
           "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_project_prefs": {
+      "version": 0,
+      "attributes": {
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "prefs": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
           "computed": true
         }
       }

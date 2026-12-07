@@ -2,12 +2,12 @@
 page_title: "Resource: appwrite_project_auth_policies"
 subcategory: "Projects"
 description: |-
-  Manages a project's password, session, user, team membership, MFA and sign-up email policies. Every project has these settings, so creating this resource takes them over rather than creating anything, and destroying it resets them to Appwrite's defaults. An attribute left out of the configuration is set to its default too. Use one per project: two would overwrite each other.
+  Manages a project's password, session, user, team membership, MFA, sign-up email, realtime and passkey policies. Every project has these settings, so creating this resource takes them over rather than creating anything, and destroying it resets them to Appwrite's defaults. An attribute left out of the configuration is set to its default too. Use one per project: two would overwrite each other.
 ---
 
 # Resource: appwrite_project_auth_policies
 
-Manages a project's password, session, user, team membership, MFA and sign-up email policies. Every project has these settings, so creating this resource takes them over rather than creating anything, and destroying it resets them to Appwrite's defaults. An attribute left out of the configuration is set to its default too. Use one per project: two would overwrite each other.
+Manages a project's password, session, user, team membership, MFA, sign-up email, realtime and passkey policies. Every project has these settings, so creating this resource takes them over rather than creating anything, and destroying it resets them to Appwrite's defaults. An attribute left out of the configuration is set to its default too. Use one per project: two would overwrite each other.
 
 A standard project API key with `project.policies.read` and `project.policies.write` scopes is required. Keys with the older `policies.read` and `policies.write` scopes also work. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
 
@@ -21,6 +21,7 @@ The defaults are the values Appwrite gives a new project:
 | `password_history` | `0`, no history |
 | `password_strength` | `min = 8`, nothing else required |
 | `password_pwned` | `enabled = true`, `users = false`, `sessions = false` |
+| `password_rotation` | `enabled = false`, `max_age = 31536000`, one year |
 | `session_alert` | `false` |
 | `session_duration` | `31536000`, one year |
 | `session_invalidation` | `true` |
@@ -29,10 +30,14 @@ The defaults are the values Appwrite gives a new project:
 | `membership_privacy` | every field `false` |
 | `mfa_factors` | `totp`, `email` and `phone` `true`, `custom` `false` |
 | `deny_aliased_email`, `deny_disposable_email`, `deny_free_email`, `deny_corporate_email` | `false` |
+| `deny_realtime_guests` | `false` |
+| `passkey_rp_id` | `""`, unset |
 
 The password and email policies are checked whenever a user is created or changes their password or email address, including through the Users API with an API key.
 
-~> **Note:** `password_pwned` needs Appwrite 2.3.0 or later. Against an older server it must be left out or set to its defaults; any other value fails to apply before any other policy is changed.
+~> **Note:** Some policies need a later Appwrite than others: `password_pwned` 2.3.0, `passkey_rp_id` 2.4.0, `password_rotation` 2.5.0 and `deny_realtime_guests` 2.7.0. Against an older server, such a policy must be left out or set to its defaults; any other value fails to apply before any other policy is changed.
+
+~> **Note:** Appwrite refuses to change or unset `passkey_rp_id` while any user of the project has a passkey, or is registering one. Changing it then fails, and so does destroying this resource, which would unset it.
 
 On Appwrite Cloud, the sign-up email policies are enforced only on plans that include them; the setting is stored either way.
 
@@ -58,7 +63,15 @@ resource "appwrite_project_auth_policies" "example" {
     phone = false
   }
 
+  password_rotation = {
+    enabled = true
+    max_age = 7776000 # 90 days
+  }
+
   deny_disposable_email = true
+  deny_realtime_guests  = true
+
+  passkey_rp_id = "example.com"
 }
 ```
 
@@ -71,12 +84,15 @@ resource "appwrite_project_auth_policies" "example" {
 - `deny_corporate_email` (Boolean) Whether signing up or changing email address is restricted to corporate addresses, refusing addresses at free or disposable email domains. Despite the name, which follows Appwrite's policy ID, it is non-corporate addresses that are denied. Defaults to `false`.
 - `deny_disposable_email` (Boolean) Whether signing up or changing email address is refused for an address at a known disposable email domain. Defaults to `false`.
 - `deny_free_email` (Boolean) Whether signing up or changing email address is refused for an address at a free email provider such as Gmail or Yahoo. Defaults to `false`.
+- `deny_realtime_guests` (Boolean) Whether guests, realtime connections without a signed-in user, are refused when they subscribe to a channel. A guest can still connect and sign in over the connection, and subscribe once it has. Requires Appwrite 2.7.0 or later; against an older server, `true` fails to apply. Defaults to `false`.
 - `membership_privacy` (Attributes) Which details of a team member the other members of the team can see. Leaving it out sets every field to its default. (see [below for nested schema](#nestedatt--membership_privacy))
 - `mfa_factors` (Attributes) Which factors users can complete an MFA challenge with. Recovery codes always remain available. Leaving it out sets every field to its default. (see [below for nested schema](#nestedatt--mfa_factors))
+- `passkey_rp_id` (String) The relying party ID passkeys are bound to: the domain of your application, such as `example.com`, or `localhost` for local development. Passkeys work on the project's web platforms on that domain or its subdomains. Appwrite refuses to change it, or to unset it, while any user has a passkey, so changing it then fails, and so does destroying this resource. Requires Appwrite 2.4.0 or later; against an older server, any value other than the default fails to apply. Defaults to `""`, which leaves it unset.
 - `password_dictionary` (Boolean) Whether a new password is rejected when it is one of the 10,000 most common passwords. Existing passwords stay valid. Defaults to `false`.
 - `password_history` (Number) How many of a user's previous passwords they cannot reuse, from 1 to 20, or `0` to keep no history. Passwords are only recorded while the history is kept, so turning it on does not cover passwords set before. Defaults to `0`.
 - `password_personal_data` (Boolean) Whether a new password is rejected when it contains the user's ID, name, email address or phone number. Existing passwords stay valid. Defaults to `false`.
 - `password_pwned` (Attributes) Checks passwords against the Have I Been Pwned breach database. Only the first five characters of the password's hash are sent to it. Requires Appwrite 2.3.0 or later; against an older server, any value other than the defaults fails to apply. Leaving it out sets every field to its default. (see [below for nested schema](#nestedatt--password_pwned))
+- `password_rotation` (Attributes) Makes users reset a password that has grown too old. Requires Appwrite 2.5.0 or later; against an older server, any value other than the defaults fails to apply. Leaving it out sets every field to its default. (see [below for nested schema](#nestedatt--password_rotation))
 - `password_strength` (Attributes) What a new password must contain. Leaving it out sets every field to its default. (see [below for nested schema](#nestedatt--password_strength))
 - `project_id` (String) The Appwrite project ID. Defaults to the provider-level project_id. Changing this forces a new resource to be created.
 - `session_alert` (Boolean) Whether a user is emailed when a new session is created for them. The first session after signing up does not send one. Defaults to `false`.
@@ -121,6 +137,15 @@ Optional:
 - `enabled` (Boolean) Whether passwords are checked when a user signs up, signs in or sets a password. On its own this only records the result on the user. Defaults to `true`.
 - `sessions` (Boolean) Whether signing in with a breached password is refused until the password is reset. Defaults to `false`.
 - `users` (Boolean) Whether a breached password is rejected when a user signs up or sets a new password. Defaults to `false`.
+
+
+<a id="nestedatt--password_rotation"></a>
+### Nested Schema for `password_rotation`
+
+Optional:
+
+- `enabled` (Boolean) Whether signing in with email and password is refused, until the password is reset, once the password is older than max_age. Defaults to `false`.
+- `max_age` (Number) How old a password may get, in seconds, from 86400 (one day) to 315360000 (ten years). Defaults to `31536000`.
 
 
 <a id="nestedatt--password_strength"></a>

@@ -133,6 +133,8 @@ func TestAuthPolicyRoutes(t *testing.T) {
 		{"password-pwned", func(p *authPolicies) { p.PasswordPwned = passwordPwnedPolicy{Enabled: true, Users: true} },
 			map[string]any{"enabled": true, "sessions": false, "users": true},
 			map[string]any{"enabled": true, "sessions": false, "users": false}},
+		{"password-rotation", func(p *authPolicies) { p.PasswordRotation = passwordRotationPolicy{Enabled: true, MaxAge: 86400} },
+			map[string]any{"enabled": true, "maxAge": 86400.0}, map[string]any{"enabled": false, "maxAge": 31536000.0}},
 		{"session-alert", func(p *authPolicies) { p.SessionAlert = true },
 			map[string]any{"enabled": true}, map[string]any{"enabled": false}},
 		{"session-duration", func(p *authPolicies) { p.SessionDuration = 3600 },
@@ -159,6 +161,11 @@ func TestAuthPolicyRoutes(t *testing.T) {
 			map[string]any{"enabled": true}, map[string]any{"enabled": false}},
 		{"deny-corporate-email", func(p *authPolicies) { p.DenyCorporateEmail = true },
 			map[string]any{"enabled": true}, map[string]any{"enabled": false}},
+		{"deny-realtime-guests", func(p *authPolicies) { p.DenyRealtimeGuests = true },
+			map[string]any{"enabled": true}, map[string]any{"enabled": false}},
+		// An empty ID is how the route unsets it.
+		{"passkey", func(p *authPolicies) { p.PasskeyRPID = "example.com" },
+			map[string]any{"rpId": "example.com"}, map[string]any{"rpId": ""}},
 	}
 
 	// A policy added to the resource without a case here fails, rather than
@@ -176,7 +183,7 @@ func TestAuthPolicyRoutes(t *testing.T) {
 		t.Run(tc.id, func(t *testing.T) {
 			t.Parallel()
 			fake, server := newFakeAuthServer(t)
-			fake.supportPasswordPwned()
+			fake.supportLatestPolicies()
 			c := newCRUD(t, NewAuthPoliciesResource(), testClients(server.URL))
 
 			want := defaultAuthPolicies
@@ -202,7 +209,7 @@ func TestAuthPolicyRoutes(t *testing.T) {
 func TestAuthPoliciesUnchangedSendsNothing(t *testing.T) {
 	t.Parallel()
 	fake, server := newFakeAuthServer(t)
-	fake.supportPasswordPwned()
+	fake.supportLatestPolicies()
 	c := newCRUD(t, NewAuthPoliciesResource(), testClients(server.URL))
 
 	state, errText := c.create(authPoliciesPlan(t, defaultAuthPolicies))
@@ -218,7 +225,7 @@ func TestAuthPoliciesUnchangedSendsNothing(t *testing.T) {
 func TestAuthPoliciesImport(t *testing.T) {
 	t.Parallel()
 	fake, server := newFakeAuthServer(t)
-	fake.supportPasswordPwned()
+	fake.supportLatestPolicies()
 	c := newCRUD(t, NewAuthPoliciesResource(), testClients(server.URL))
 
 	want := authPolicies{
@@ -227,6 +234,7 @@ func TestAuthPoliciesImport(t *testing.T) {
 		PasswordPersonalData: true,
 		PasswordStrength:     passwordStrengthPolicy{Min: 256, Uppercase: true, Lowercase: true, Number: true, Symbols: true},
 		PasswordPwned:        passwordPwnedPolicy{Sessions: true, Users: true},
+		PasswordRotation:     passwordRotationPolicy{Enabled: true, MaxAge: 315360000},
 		SessionAlert:         true,
 		SessionDuration:      60,
 		SessionLimit:         100,
@@ -237,6 +245,8 @@ func TestAuthPoliciesImport(t *testing.T) {
 		DenyDisposableEmail:  true,
 		DenyFreeEmail:        true,
 		DenyCorporateEmail:   true,
+		DenyRealtimeGuests:   true,
+		PasskeyRPID:          "localhost",
 	}
 	state, errText := c.create(authPoliciesPlan(t, want))
 	if errText != "" {
@@ -282,6 +292,44 @@ func TestAuthPoliciesOnServerWithoutPasswordPwned(t *testing.T) {
 	checkWrites(t, fake.writes(), []authRequest{
 		{http.MethodPatch, "/v1/project/policies/session-limit", map[string]any{"total": 10.0}},
 	})
+}
+
+// Appwrite 2.3.0 has password-pwned but none of the policies later releases
+// added. Each of them is refused when set, by name, before anything is
+// written; left at its default, it does not stop the others applying.
+func TestAuthPoliciesOnServerWithoutLaterPolicies(t *testing.T) {
+	t.Parallel()
+	fake, server := newFakeAuthServer(t)
+	fake.supportPasswordPwned()
+	c := newCRUD(t, NewAuthPoliciesResource(), testClients(server.URL))
+
+	want := defaultAuthPolicies
+	want.PasswordPwned.Users = true
+	if _, errText := c.create(authPoliciesPlan(t, want)); errText != "" {
+		t.Fatalf("create: %s", errText)
+	}
+	checkWrites(t, fake.writes(), []authRequest{
+		{http.MethodPatch, "/v1/project/policies/password-pwned", map[string]any{"enabled": true, "sessions": false, "users": true}},
+	})
+
+	for _, tc := range []struct {
+		id     string
+		change func(*authPolicies)
+	}{
+		{"passkey", func(p *authPolicies) { p.PasskeyRPID = "example.com" }},
+		{"password-rotation", func(p *authPolicies) { p.PasswordRotation.MaxAge = 86400 }},
+		{"deny-realtime-guests", func(p *authPolicies) { p.DenyRealtimeGuests = true }},
+	} {
+		fake.resetRequests()
+		changed := want
+		changed.SessionAlert = true
+		tc.change(&changed)
+		_, errText := c.create(authPoliciesPlan(t, changed))
+		if !strings.Contains(errText, tc.id) || !strings.Contains(errText, "not supported") {
+			t.Errorf("%s: error %q, want it reported as not supported", tc.id, errText)
+		}
+		checkWrites(t, fake.writes(), nil)
+	}
 }
 
 func mockPhone(number, otp string) mockPhoneResourceModel {

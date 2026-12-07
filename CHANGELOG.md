@@ -31,6 +31,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `appwrite_project_auth_policies` manages `passkey_rp_id` (Appwrite 2.4.0
+  or later), `password_rotation` (2.5.0 or later) and `deny_realtime_guests`
+  (2.7.0 or later). On an older server, leaving them at their defaults still
+  works
+- `appwrite_project_labels` manages the labels the Console filters a project's
+  listing by, and `appwrite_project_prefs` the project's preferences as a
+  JSON-encoded object compared as JSON. Both are singletons; destroying one
+  empties it. They need a project key with the `project.read` and
+  `project.write` scopes, and `appwrite_project_prefs` needs Appwrite 2.7.0 or
+  later. `appwrite_project` cannot set labels, since its organization route
+  takes only the name
+- `appwrite_project_ldap` configures LDAP sign-in for a project. The bind
+  password is write-only, set with `bind_password_wo` and
+  `bind_password_wo_version`. Enabling it needs the project's LDAP add-on, and
+  Appwrite connects to the directory on every save; destroying it disables
+  LDAP and clears the configuration. It needs the `project.read` and
+  `project.ldap.write` scopes; Appwrite Cloud only
+- `appwrite_project_environment` manages a project's environments, such as
+  staging. `resources` copies the project in once, at creation: users come
+  with their password hashes, newest first, at most 90. It needs the
+  `project.read` and `project.write` scopes; Appwrite Cloud only, on the Pro
+  plan or higher
 - Apps on Appwrite Cloud projects, the OAuth2 clients a project's own OAuth2
   server issues tokens to. They need a project key with the `apps.read` and
   `apps.write` scopes:

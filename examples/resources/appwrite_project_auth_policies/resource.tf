@@ -17,5 +17,13 @@ resource "appwrite_project_auth_policies" "example" {
     phone = false
   }
 
+  password_rotation = {
+    enabled = true
+    max_age = 7776000 # 90 days
+  }
+
   deny_disposable_email = true
+  deny_realtime_guests  = true
+
+  passkey_rp_id = "example.com"
 }
