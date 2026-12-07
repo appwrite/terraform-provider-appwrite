@@ -1,0 +1,90 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Organizations"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+Organization memberships are available on Appwrite Cloud only. An organization
+API key with `organization.memberships.read` and
+`organization.memberships.write` scopes is required. Configure it with the
+provider's `organization_api_key` attribute or `APPWRITE_ORGANIZATION_API_KEY`,
+and set `organization_id` on the provider or on this resource.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+## How Appwrite handles the member
+
+Only organization API keys add members directly; a member invited from the
+Console, or by anyone signed in, gets an email and joins when they accept it.
+This resource authenticates with a key, so:
+
+- `confirm` is `true` and `joined_at` is set straight away. No invitation email
+  is sent, and no redirect URL is needed, so the resource takes none. Tell the
+  member yourself.
+- Given `email`, Appwrite looks for an Appwrite account with that address. If
+  there is none, it **creates an account**, named `name` (or the email address
+  when `name` is unset), with an unverified address and a random password that
+  nobody knows; the person signs in by resetting the password. Destroying the
+  membership does not delete that account.
+- `email` and `name` are what the membership was created from and are not read
+  back. The member's current details are in `user_name` and `user_email`.
+- An account can belong to an organization only once. Creating a membership for
+  an account that is already a member fails, and the error names the existing
+  membership's import ID when the member is given by `user_id`. A pending
+  invitation, such as one sent from the Console, is accepted instead and
+  becomes this resource's membership, with its roles set to `roles`.
+
+Only `roles` can change in place, and they are matched as a set. Granting
+`owner` needs an organization API key that an owner created; an older key is
+refused until an owner replaces it. Appwrite refuses a new member when the
+organization's plan allows no more.
+
+An organization keeps at least one confirmed owner. Removing the last owner's
+`owner` role, or destroying their membership, fails, as does destroying the
+membership of the member whose payment method the organization bills.
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with an organization and membership ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `organization_id` is configured on the provider, the membership ID alone
+can be used:
+
+```shell
+terraform import appwrite_organization_membership.jane membership-id
+```
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_organization_membership.jane
+  id = "organization-id/membership-id"
+}
+```
+
+Import cannot tell whether a membership was created from a user ID or an email
+address, so it leaves `email` and `name` empty. If the configuration sets
+`email`, the first apply after import records it in state without replacing
+the membership, after checking it is the member's address. An imported pending
+invitation keeps `confirm` false until the member accepts it.
+{{- end }}
+
+## See Also
+
+- [appwrite_project](project.md) - Manage the organization's projects
+- [appwrite_escalation](escalation.md) - Notify members by role when a monitor fires

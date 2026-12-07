@@ -178,6 +178,10 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetEscalation(attrs["id"])
 		return err
 	},
+	"appwrite_organization_membership": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewOrganization(organizationScoped(t, attrs)).GetMembership(attrs["id"])
+		return err
+	},
 	"appwrite_project_mock_phone": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewProject(projectScoped(t, attrs)).GetMockPhone(attrs["number"])
 		return err
