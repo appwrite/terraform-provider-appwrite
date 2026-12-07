@@ -1,0 +1,1 @@
+terraform import appwrite_analytics_annotation.pricing_launch project-id/website/pricing-launch

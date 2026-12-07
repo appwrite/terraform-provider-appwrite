@@ -152,6 +152,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetProperty(attrs["id"])
 		return err
 	},
+	// An annotation of a deleted property reads as not found, so this holds
+	// whichever went first.
+	"appwrite_analytics_annotation": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetAnnotation(attrs["property_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err

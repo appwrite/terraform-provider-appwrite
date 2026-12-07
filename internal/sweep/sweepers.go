@@ -74,6 +74,7 @@ func Register() {
 	})
 	// Analytics is Cloud-only too, and a plan caps how many properties a
 	// project can hold, so a leftover one can fail the next run's create.
+	// Annotations are deleted with their property.
 	resource.AddTestSweepers("appwrite_analytics_property", &resource.Sweeper{
 		Name: "appwrite_analytics_property",
 		F:    sweepAnalyticsProperties,

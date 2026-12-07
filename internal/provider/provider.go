@@ -231,6 +231,7 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		proxysvc.NewRuleResource,
 		wafsvc.NewRuleResource,
 		analyticssvc.NewPropertyResource,
+		analyticssvc.NewAnnotationResource,
 		monitorsvc.NewMonitorResource,
 		domainsvc.NewDomainResource,
 		domainsvc.NewRecordResource,

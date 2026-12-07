@@ -1,0 +1,49 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Analytics"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+Analytics is available on Appwrite Cloud only; self-hosted Appwrite does not serve its API. A standard project API key with `analytics.read` and `analytics.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+`date` and `content` are updated in place. Appwrite returns `date` in its own form, `2026-11-01T10:00:00.000+00:00`, at millisecond precision; a configured `date` naming the same instant, in any offset, is not reported as a change. Changing `id`, `property_id` or `project_id` replaces the annotation. Deleting the property deletes its annotations, and the next plan then creates them again.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project, property and annotation ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `project_id` is configured on the provider, the property and annotation IDs alone can be used:
+
+```shell
+terraform import appwrite_analytics_annotation.pricing_launch website/pricing-launch
+```
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_analytics_annotation.pricing_launch
+  id = "project-id/website/pricing-launch"
+}
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_analytics_property](analytics_property.md) - Manage the property the annotation belongs to
