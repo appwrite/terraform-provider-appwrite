@@ -44,7 +44,7 @@ resource "appwrite_project_smtp" "custom" {
   secure              = "tls"
   username            = var.smtp.username
   password_wo         = var.smtp.password
-  password_wo_version = 1
+  password_wo_version = var.smtp.password_version
   sender_email        = var.smtp.sender_email
   sender_name         = var.smtp.sender_name
 }

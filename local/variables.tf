@@ -38,14 +38,18 @@ variable "smtp" {
     Custom SMTP for the project. Null keeps Appwrite's own mail delivery, and
     skips the email template too: Appwrite accepts custom templates only while
     custom SMTP is enabled.
+
+    The password is write-only, so Terraform cannot see it change: raise
+    password_version along with it to send a new one.
   EOT
   type = object({
-    host         = string
-    port         = optional(number, 587)
-    username     = string
-    password     = string
-    sender_email = string
-    sender_name  = optional(string, "Terraform sandbox")
+    host             = string
+    port             = optional(number, 587)
+    username         = string
+    password         = string
+    password_version = optional(number, 1)
+    sender_email     = string
+    sender_name      = optional(string, "Terraform sandbox")
   })
   default   = null
   sensitive = true
