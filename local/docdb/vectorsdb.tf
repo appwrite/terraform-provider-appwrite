@@ -17,6 +17,16 @@ resource "appwrite_vectorsdb_collection" "embeddings" {
   permissions = ["read(\"any\")"]
 }
 
+resource "appwrite_vectorsdb_index" "by_source" {
+  count = var.manage_collections ? 1 : 0
+
+  database_id   = appwrite_vectorsdb.main.id
+  collection_id = appwrite_vectorsdb_collection.embeddings[0].id
+  key           = "by_source"
+  type          = "key"
+  attributes    = ["source_id"]
+}
+
 resource "appwrite_vectorsdb_document" "seed" {
   count = var.manage_collections ? 1 : 0
 
