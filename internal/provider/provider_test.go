@@ -90,6 +90,7 @@ func TestProviderSchema(t *testing.T) {
 		"appwrite_mongo_backups",
 		"appwrite_postgresql_extensions",
 		"appwrite_domain",
+		"appwrite_monitor",
 	}
 	for _, name := range wantDataSources {
 		if _, ok := resp.DataSourceSchemas[name]; !ok {

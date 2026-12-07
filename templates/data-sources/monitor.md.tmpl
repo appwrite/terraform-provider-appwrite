@@ -1,0 +1,22 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Monitors"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+A standard project API key with the `monitors.read` scope is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`. `http`, `dns`, `tcp` and `smtp` monitors are available on Appwrite Cloud.
+
+Arguments a monitor's type does not take are null. An `http` monitor's `headers` are not exposed, since they often carry credentials.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}

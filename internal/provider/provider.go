@@ -314,6 +314,7 @@ func (p *appwriteProvider) DataSources(_ context.Context) []func() datasource.Da
 		topicsvc.NewTopicDataSource,
 		webhooksvc.NewWebhookDataSource,
 		domainsvc.NewDomainDataSource,
+		monitorsvc.NewMonitorDataSource,
 
 		dedicatedsvc.NewDatabaseDataSource(dedicatedsvc.EnginePostgresql),
 		dedicatedsvc.NewDatabaseDataSource(dedicatedsvc.EngineMysql),
