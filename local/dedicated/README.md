@@ -18,21 +18,12 @@ does not touch the resources managed by the config in `local/`.
 Build the provider and point Terraform at your local build:
 
 ```bash
-cd /Users/levi/source/terraform-provider-appwrite
-make build
+make build   # in the repository root
 ```
 
-Add this to `~/.terraformrc` (or set `TF_CLI_CONFIG_FILE` to a file containing
-it):
-
-```hcl
-provider_installation {
-  dev_overrides {
-    "appwrite/appwrite" = "/Users/levi/source/terraform-provider-appwrite"
-  }
-  direct {}
-}
-```
+Copy `local/terraformrc` to `~/.terraformrc` (or point `TF_CLI_CONFIG_FILE` at a
+copy) and set the path in it to your clone. It must be absolute: Terraform does
+not expand `~` there.
 
 With `dev_overrides` in place, **do not run `terraform init`** — it will try to
 fetch the provider from the registry and fail. Terraform prints a warning about
@@ -82,10 +73,11 @@ terraform destroy
 | `*_pooler` | yes | yes | none exists |
 | `*_extension` | `pg_trgm` | n/a | n/a |
 | `*_branch` | opt-in | opt-in | opt-in |
-| `*_backup_storage` | opt-in | n/a | n/a |
+| `*_backup_storage` | opt-in | opt-in | opt-in |
 
-It also reads back through `*_databases`, `*_database_status` and
-`*_extensions` data sources, so one apply exercises most of the surface.
+It also reads back through the `*_database`, `*_databases`,
+`*_database_status`, `*_backups` and `*_extensions` data sources, so one apply
+exercises most of the surface.
 
 ## Choosing a specification
 
@@ -109,14 +101,15 @@ specification scales to zero after fifteen minutes of inactivity. It accepts 5
 to 60; `0` is rejected. Databases on dedicated specifications ignore it.
 
 Branches (`create_branches = true`) and a custom backup destination
-(`backup_storage = {...}`) are off by default because the first costs extra and
+(`backup_storage = {...}`, shared by all three engines, each under its own
+prefix) are off by default because the first costs extra and
 the second needs real bucket credentials.
 
 ## Notes
 
 - `max_connections` is deliberately absent from the PostgreSQL pooler: it is
   read-only there, and setting it fails at plan time.
-- `appwrite_postgresql_backup_storage` has no read route on the API, so
-  Terraform cannot detect drift on it, cannot import it, and destroying it only
-  removes it from state — the server keeps writing backups where it was last
+- The `*_backup_storage` resources have no read route on the API, so
+  Terraform cannot detect drift on them, cannot import them, and destroying one
+  only removes it from state — the server keeps writing backups where it was last
   told to.

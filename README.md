@@ -304,8 +304,12 @@ For local development, add a dev override to `~/.terraformrc`:
 ```hcl
 provider_installation {
   dev_overrides {
-    "appwrite/appwrite" = "/path/to/terraform-provider"
+    "appwrite/appwrite" = "/absolute/path/to/terraform-provider-appwrite"
   }
   direct {}
 }
 ```
+
+The path must be absolute; Terraform does not expand `~` there. The configs in
+[`local/`](local/README.md) exercise nearly every resource against a real
+project and are the quickest way to try a change by hand.

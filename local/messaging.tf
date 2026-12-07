@@ -10,8 +10,7 @@ resource "appwrite_messaging_provider" "sendgrid" {
   from_name  = "application"
 }
 
-# Subscriber requires a valid user target ID
-# resource "appwrite_messaging_subscriber" "admin_announcements" {
-#   topic_id  = appwrite_messaging_topic.announcements.id
-#   target_id = appwrite_auth_user.john.id
-# }
+resource "appwrite_messaging_subscriber" "john_announcements" {
+  topic_id  = appwrite_messaging_topic.announcements.id
+  target_id = appwrite_auth_user_target.john_alerts.id
+}

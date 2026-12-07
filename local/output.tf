@@ -29,3 +29,18 @@ output "topic_name" {
 output "webhook_url" {
   value = data.appwrite_webhook.order_events.url
 }
+
+output "team_membership_confirmed" {
+  value = appwrite_auth_team_membership.john_engineering.confirm
+}
+
+output "monitor_statuses" {
+  description = "Whether each monitor is firing, as of its last evaluation."
+  value = {
+    for m in concat(appwrite_monitor.http, appwrite_monitor.tcp, appwrite_monitor.bandwidth) : m.name => m.status
+  }
+}
+
+output "proxy_rule_status" {
+  value = one(appwrite_proxy_rule.landing_page[*].status)
+}
