@@ -10,3 +10,14 @@ resource "appwrite_auth_user" "admin" {
   password = var.admin_password
   labels   = ["admin", "staff"]
 }
+
+# Migrate a user from another system without resetting their password.
+# Appwrite checks the password against the hash at sign-in.
+resource "appwrite_auth_user" "migrated" {
+  name  = "migrated user"
+  email = "migrated@example.com"
+  password_hash = {
+    algorithm = "bcrypt"
+    hash      = var.migrated_password_hash
+  }
+}

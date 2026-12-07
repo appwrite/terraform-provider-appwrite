@@ -6,6 +6,7 @@ import (
 
 	"github.com/appwrite/terraform-provider-appwrite/internal/acceptance"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 func TestAccUserResource_basic(t *testing.T) {
@@ -74,4 +75,71 @@ resource "appwrite_auth_user" "test" {
   password = "testpassword123"
 }
 `, id, name, email)
+}
+
+// Appwrite stores a user's password hash as given and checks it only at
+// sign-in, so any well-formed hash creates the user.
+const (
+	testBcryptHash = "$2y$10$Fd7vlEnBXJ.LBY5Yd2l3xOVYvmZbBBcI4Xp2P0F/kcCXGGwoUD0/S"
+	testMD5Hash    = "5f4dcc3b5aa765d61d8327deb882cf99"
+)
+
+func TestAccUserResource_passwordHash(t *testing.T) {
+	acceptance.ResourceTestAllowingReplace(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccUserPasswordHashConfig(`algorithm = "bcrypt"
+    hash      = "` + testBcryptHash + `"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_auth_user.hash", "id", "tf-acc-test-hash-user"),
+					resource.TestCheckResourceAttr("appwrite_auth_user.hash", "name", "Hash User"),
+					resource.TestCheckResourceAttr("appwrite_auth_user.hash", "phone", "+14155550142"),
+					resource.TestCheckResourceAttr("appwrite_auth_user.hash", "password_hash.algorithm", "bcrypt"),
+					resource.TestCheckNoResourceAttr("appwrite_auth_user.hash", "password"),
+				),
+			},
+			{
+				// Appwrite never returns the hash, so an import has none.
+				ResourceName:            "appwrite_auth_user.hash",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password_hash"},
+			},
+			{
+				// The hash is used only to create the user, so a new one
+				// replaces it.
+				Config: testAccUserPasswordHashConfig(`algorithm = "md5"
+    hash      = "` + testMD5Hash + `"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("appwrite_auth_user.hash", plancheck.ResourceActionDestroyBeforeCreate),
+					},
+				},
+				Check: resource.TestCheckResourceAttr("appwrite_auth_user.hash", "password_hash.algorithm", "md5"),
+			},
+			{
+				Config: testAccUserPasswordHashConfig(`algorithm = "scrypt"
+    hash      = "` + testMD5Hash + testMD5Hash + `"
+    salt      = "tf-acc-test-salt"
+    cpu_cost  = 16384`),
+				Check: resource.TestCheckResourceAttr("appwrite_auth_user.hash", "password_hash.cpu_cost", "16384"),
+			},
+		},
+	})
+}
+
+func testAccUserPasswordHashConfig(hash string) string {
+	return fmt.Sprintf(`
+resource "appwrite_auth_user" "hash" {
+  id    = "tf-acc-test-hash-user"
+  name  = "Hash User"
+  email = "tf-acc-test-hash-user@example.com"
+  phone = "+14155550142"
+  password_hash = {
+    %s
+  }
+}
+`, hash)
 }

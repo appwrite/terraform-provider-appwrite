@@ -19,12 +19,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 var (
-	_ resource.Resource                = &userResource{}
-	_ resource.ResourceWithConfigure   = &userResource{}
-	_ resource.ResourceWithImportState = &userResource{}
+	_ resource.Resource                   = &userResource{}
+	_ resource.ResourceWithConfigure      = &userResource{}
+	_ resource.ResourceWithImportState    = &userResource{}
+	_ resource.ResourceWithValidateConfig = &userResource{}
 )
 
 type userResource struct {
@@ -39,6 +41,7 @@ type userResourceModel struct {
 	Password          types.String `tfsdk:"password"`
 	PasswordWO        types.String `tfsdk:"password_wo"`
 	PasswordWOVersion types.Int64  `tfsdk:"password_wo_version"`
+	PasswordHash      types.Object `tfsdk:"password_hash"`
 	Status            types.Bool   `tfsdk:"status"`
 	Labels            types.List   `tfsdk:"labels"`
 	EmailVerification types.Bool   `tfsdk:"email_verification"`
@@ -106,6 +109,7 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "Increment to apply a changed password_wo.",
 				Optional:    true,
 			},
+			"password_hash": passwordHashAttribute(),
 			"status": schema.BoolAttribute{
 				Description: "Whether the user account is enabled. Defaults to true.",
 				Optional:    true,
@@ -144,6 +148,21 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"project_id": common.ProjectIDAttribute(),
 		},
 	}
+}
+
+// ValidateConfig checks password_hash against its algorithm at plan time.
+func (r *userResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var hash types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(passwordHashArgument), &hash)...)
+	if resp.Diagnostics.HasError() || hash.IsNull() || hash.IsUnknown() {
+		return
+	}
+	var model passwordHashModel
+	resp.Diagnostics.Append(hash.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(validatePasswordHash(model)...)
 }
 
 func (r *userResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -201,13 +220,33 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		userID = id.Unique()
 	}
 
-	user, err := usersClient.Create(userID, opts...)
+	var user *models.User
+	if plan.PasswordHash.IsNull() || plan.PasswordHash.IsUnknown() {
+		user, err = usersClient.Create(userID, opts...)
+	} else {
+		var hash passwordHashModel
+		resp.Diagnostics.Append(plan.PasswordHash.As(ctx, &hash, basetypes.ObjectAsOptions{})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		user, err = createUserFromHash(usersClient, userID, plan.Email.ValueString(), plan.Name.ValueString(), hash)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating user", common.FormatError(err))
 		return
 	}
 
 	userID = user.Id
+
+	// The routes that create a user from a password hash take no phone
+	// number, so it is set once the user exists.
+	if !plan.PasswordHash.IsNull() && !plan.Phone.IsNull() {
+		_, err = usersClient.UpdatePhone(userID, plan.Phone.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError("Error setting user phone", common.FormatError(err))
+			return
+		}
+	}
 
 	if !plan.Status.IsNull() && !plan.Status.IsUnknown() && !plan.Status.ValueBool() {
 		_, err = usersClient.UpdateStatus(userID, false)
@@ -386,6 +425,11 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			return
 		}
 	}
+	// password_hash is used only on create, so a change that reaches here is
+	// one the plan let through without replacing the user: removing it, or
+	// first setting it on an imported user. Either is only recorded. After
+	// that the next change replaces the user like any other.
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, nil)...)
 
 	if user == nil {
 		user, err = usersClient.Get(id)
@@ -422,6 +466,7 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 func (r *userResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, []byte("true"))...)
 }
 
 func (r *userResource) mapToState(ctx context.Context, user *models.User, model *userResourceModel, diagnostics *diag.Diagnostics) {

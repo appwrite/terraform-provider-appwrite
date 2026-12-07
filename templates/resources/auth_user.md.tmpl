@@ -15,6 +15,22 @@ description: |-
 {{ tffile .ExampleFile }}
 {{- end }}
 
+## Migrating users with password hashes
+
+`password_hash` creates the user from a password another system already hashed, so the user signs in with the password they had there. Each `algorithm` takes its own settings:
+
+| `algorithm` | Required | Optional |
+| --- | --- | --- |
+| `argon2`, `bcrypt`, `phpass` | `hash`, which carries its own parameters | |
+| `md5` | `hash` | |
+| `sha` | `hash` | `sha_version` |
+| `scrypt` | `hash`, `salt` | `cpu_cost`, `memory_cost`, `parallel_cost`, `length` |
+| `scryptModified` (Firebase) | `hash`, `salt`, `salt_separator`, `signer_key` | |
+
+A user created from a hash needs `email`; `phone` is set once the user exists. `password_hash` conflicts with `password` and `password_wo`.
+
+The hash is used only when the user is created. Appwrite never returns it, and replaces it with its own hash the first time the user signs in, so Terraform keeps the configured value in state and does not detect any change on the server. Changing `password_hash` replaces the user, which deletes its sessions and memberships. Removing it from the configuration changes nothing, and setting it on an imported user only records it.
+
 {{ .SchemaMarkdown | trimspace }}
 
 {{ if .HasImport -}}
