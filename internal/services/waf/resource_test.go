@@ -167,6 +167,79 @@ resource "appwrite_waf_rule" "test" {
 `, unusedPath, extra)
 }
 
+// A password challenge applies to a function or site only, so this one
+// guards a site of its own, and switches between the challenge types in
+// place.
+func TestAccWAFRule_passwordChallenge(t *testing.T) {
+	acceptance.ResourceTest(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.CloudPreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPasswordChallengeConfig(`challenge_type = "password"
+  password       = "tf-acc-test-password"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "challenge_type", "password"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "resource_type", "sites"),
+					resource.TestCheckNoResourceAttr("appwrite_waf_rule.test", "difficulty"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "attempts", "10"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "attempts_interval", "300"),
+				),
+			},
+			{
+				// Appwrite keeps only the password's hash.
+				ResourceName:            "appwrite_waf_rule.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testAccPasswordChallengeConfig(`challenge_type      = "password"
+  password_wo         = "tf-acc-test-password-2"
+  password_wo_version = 1
+  attempts            = 3
+  attempts_interval   = 600`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr("appwrite_waf_rule.test", "password"),
+					resource.TestCheckNoResourceAttr("appwrite_waf_rule.test", "password_wo"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "attempts", "3"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "attempts_interval", "600"),
+				),
+			},
+			{
+				// Back to a proof-of-work challenge: the attempt limits go and
+				// the difficulty comes back with its default.
+				Config: testAccPasswordChallengeConfig(""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "challenge_type", "compute"),
+					resource.TestCheckResourceAttr("appwrite_waf_rule.test", "difficulty", "3"),
+					resource.TestCheckNoResourceAttr("appwrite_waf_rule.test", "attempts"),
+					resource.TestCheckNoResourceAttr("appwrite_waf_rule.test", "attempts_interval"),
+				),
+			},
+		},
+	})
+}
+
+func testAccPasswordChallengeConfig(extra string) string {
+	return fmt.Sprintf(`
+resource "appwrite_site" "test" {
+  name          = "tf-acc-test-waf-site"
+  framework     = "other"
+  build_runtime = "node-22"
+}
+
+resource "appwrite_waf_rule" "test" {
+  type          = "challenge"
+  name          = "tf-acc-test password challenge"
+  resource_type = "sites"
+  resource_id   = appwrite_site.test.id
+  conditions    = [%s]
+  %s
+}
+`, unusedPath, extra)
+}
+
 func TestAccWAFRule_rateLimit(t *testing.T) {
 	acceptance.ResourceTest(t, resource.TestCase{
 		PreCheck:                 func() { acceptance.CloudPreCheck(t) },

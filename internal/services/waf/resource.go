@@ -22,6 +22,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/appwrite/terraform-provider-appwrite/internal/common"
@@ -50,9 +51,14 @@ type ruleResourceModel struct {
 	Enabled      types.Bool   `tfsdk:"enabled"`
 	Conditions   types.List   `tfsdk:"conditions"`
 
-	ChallengeType types.String `tfsdk:"challenge_type"`
-	Difficulty    types.Int64  `tfsdk:"difficulty"`
-	TTL           types.Int64  `tfsdk:"ttl"`
+	ChallengeType     types.String `tfsdk:"challenge_type"`
+	Difficulty        types.Int64  `tfsdk:"difficulty"`
+	TTL               types.Int64  `tfsdk:"ttl"`
+	Password          types.String `tfsdk:"password"`
+	PasswordWO        types.String `tfsdk:"password_wo"`
+	PasswordWOVersion types.Int64  `tfsdk:"password_wo_version"`
+	Attempts          types.Int64  `tfsdk:"attempts"`
+	AttemptsInterval  types.Int64  `tfsdk:"attempts_interval"`
 
 	Limit         types.Int64  `tfsdk:"limit"`
 	Interval      types.Int64  `tfsdk:"interval"`
@@ -160,19 +166,22 @@ func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 
 			"challenge_type": schema.StringAttribute{
-				Description: "The challenge a matching visitor must pass. Only compute, a proof-of-work " +
-					"challenge, is available. Defaults to compute for challenge rules; not accepted for other types.",
+				Description: "The challenge a matching visitor must pass: compute, a proof-of-work challenge, " +
+					"or password, a password the visitor enters. Password challenges apply to functions and " +
+					"sites only, not to the project API. Defaults to compute for challenge rules; not accepted " +
+					"for other types.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{defaultStringFor(typeChallenge, challengeTypeCompute)},
-				Validators:    []validator.String{stringvalidator.OneOf(challengeTypeCompute)},
+				Validators:    []validator.String{stringvalidator.OneOf(challengeTypes...)},
 			},
 			"difficulty": schema.Int64Attribute{
 				Description: fmt.Sprintf("The challenge difficulty, from %d (easiest) to %d (hardest). Defaults "+
-					"to %d for challenge rules; not accepted for other types.", minDifficulty, maxDifficulty, defaultDifficulty),
+					"to %d for compute challenges; not accepted for password challenges or other types.",
+					minDifficulty, maxDifficulty, defaultDifficulty),
 				Optional:      true,
 				Computed:      true,
-				PlanModifiers: []planmodifier.Int64{defaultInt64For(typeChallenge, defaultDifficulty)},
+				PlanModifiers: []planmodifier.Int64{defaultInt64ForChallenge(challengeTypeCompute, defaultDifficulty)},
 				Validators:    []validator.Int64{int64validator.Between(minDifficulty, maxDifficulty)},
 			},
 			"ttl": schema.Int64Attribute{
@@ -183,6 +192,59 @@ func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Computed:      true,
 				PlanModifiers: []planmodifier.Int64{defaultInt64For(typeChallenge, defaultChallengeTTL)},
 				Validators:    []validator.Int64{int64validator.Between(minChallengeTTL, maxChallengeTTL)},
+			},
+			"password": schema.StringAttribute{
+				Description: fmt.Sprintf("The password a visitor enters to pass a password challenge, %d to %d "+
+					"characters. Stored in Terraform state; prefer password_wo, which is not. Appwrite keeps only "+
+					"a hash and never returns it, so a change made outside Terraform is not detected. A password "+
+					"challenge requires password or password_wo; not accepted for compute challenges or other types.",
+					minPasswordLength, maxPasswordLength),
+				Optional:  true,
+				Sensitive: true,
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(minPasswordLength, maxPasswordLength),
+					stringvalidator.ConflictsWith(path.MatchRoot("password_wo")),
+				},
+			},
+			"password_wo": schema.StringAttribute{
+				Description: "The password a visitor enters to pass a password challenge, as a write-only " +
+					"argument. Read from the configuration during apply and never persisted. Change " +
+					"password_wo_version to apply a new value, since Terraform cannot detect a change in a value " +
+					"it does not store. Requires Terraform 1.11 or later.",
+				Optional:  true,
+				Sensitive: true,
+				WriteOnly: true,
+				// The version is what makes a changed secret visible to
+				// Terraform. Without it, switching from password to this
+				// argument leaves both versions null, nothing compares unequal,
+				// and the apply reports success while the old password stays.
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(minPasswordLength, maxPasswordLength),
+					stringvalidator.AlsoRequires(path.MatchRoot("password_wo_version")),
+				},
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Description: "Increment to apply a changed password_wo.",
+				Optional:    true,
+			},
+			"attempts": schema.Int64Attribute{
+				Description: fmt.Sprintf("How many wrong passwords one visitor, counted by IP, may enter per "+
+					"attempts_interval before having to wait, from %d to %d. Defaults to %d for password "+
+					"challenges; not accepted for compute challenges or other types.",
+					minAttempts, maxAttempts, defaultAttempts),
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Int64{defaultInt64ForChallenge(challengeTypePassword, defaultAttempts)},
+				Validators:    []validator.Int64{int64validator.Between(minAttempts, maxAttempts)},
+			},
+			"attempts_interval": schema.Int64Attribute{
+				Description: fmt.Sprintf("The window, in seconds, over which attempts are counted, from %d to %d. "+
+					"Defaults to %d for password challenges; not accepted for compute challenges or other types.",
+					minAttemptsInterval, maxAttemptsInterval, defaultAttemptsInterval),
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Int64{defaultInt64ForChallenge(challengeTypePassword, defaultAttemptsInterval)},
+				Validators:    []validator.Int64{int64validator.Between(minAttemptsInterval, maxAttemptsInterval)},
 			},
 
 			"limit": schema.Int64Attribute{
@@ -292,6 +354,11 @@ func validateRuleConfig(ctx context.Context, config ruleResourceModel) diag.Diag
 		{"challenge_type", typeChallenge, config.ChallengeType.IsNull(), config.ChallengeType.IsUnknown(), false},
 		{"difficulty", typeChallenge, config.Difficulty.IsNull(), config.Difficulty.IsUnknown(), false},
 		{"ttl", typeChallenge, config.TTL.IsNull(), config.TTL.IsUnknown(), false},
+		{"password", typeChallenge, config.Password.IsNull(), config.Password.IsUnknown(), false},
+		{"password_wo", typeChallenge, config.PasswordWO.IsNull(), config.PasswordWO.IsUnknown(), false},
+		{"password_wo_version", typeChallenge, config.PasswordWOVersion.IsNull(), config.PasswordWOVersion.IsUnknown(), false},
+		{"attempts", typeChallenge, config.Attempts.IsNull(), config.Attempts.IsUnknown(), false},
+		{"attempts_interval", typeChallenge, config.AttemptsInterval.IsNull(), config.AttemptsInterval.IsUnknown(), false},
 		{"limit", typeRateLimit, config.Limit.IsNull(), config.Limit.IsUnknown(), true},
 		{"interval", typeRateLimit, config.Interval.IsNull(), config.Interval.IsUnknown(), true},
 		{"key", typeRateLimit, config.Key.IsNull(), config.Key.IsUnknown(), false},
@@ -325,6 +392,61 @@ func validateRuleConfig(ctx context.Context, config ruleResourceModel) diag.Diag
 		!config.Strategy.IsUnknown() && config.Strategy.ValueString() != strategyTokenBucket {
 		diags.AddAttributeError(path.Root("max_bucket_size"), "Unsupported argument",
 			"max_bucket_size applies only when strategy is tokenBucket. Set strategy = \"tokenBucket\" or remove max_bucket_size.")
+	}
+	if ruleType == typeChallenge {
+		diags.Append(validateChallenge(config)...)
+	}
+	return diags
+}
+
+// validateChallenge checks the settings that depend on the challenge type.
+// The API rejects a password, or its attempt limits, on a compute challenge,
+// and ignores a difficulty on a password challenge, which would show as a
+// perpetual diff. A password challenge needs a password, and is refused for
+// the project API.
+func validateChallenge(config ruleResourceModel) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if config.ChallengeType.IsUnknown() {
+		return diags
+	}
+	challengeType := config.ChallengeType.ValueString()
+	if config.ChallengeType.IsNull() {
+		challengeType = challengeTypeCompute
+	}
+
+	if challengeType != challengeTypePassword {
+		for _, field := range []struct {
+			name string
+			null bool
+		}{
+			{"password", config.Password.IsNull()},
+			{"password_wo", config.PasswordWO.IsNull()},
+			{"password_wo_version", config.PasswordWOVersion.IsNull()},
+			{"attempts", config.Attempts.IsNull()},
+			{"attempts_interval", config.AttemptsInterval.IsNull()},
+		} {
+			if !field.null {
+				diags.AddAttributeError(path.Root(field.name), "Unsupported argument",
+					fmt.Sprintf("%s is used only by password challenges, not %s challenges. Set challenge_type = "+
+						"\"password\" or remove %s.", field.name, challengeType, field.name))
+			}
+		}
+		return diags
+	}
+
+	if !config.Difficulty.IsNull() && !config.Difficulty.IsUnknown() {
+		diags.AddAttributeError(path.Root("difficulty"), "Unsupported argument",
+			"difficulty is used only by compute challenges; a password challenge has none. Remove it from the configuration.")
+	}
+	if config.Password.IsNull() && config.PasswordWO.IsNull() {
+		diags.AddAttributeError(path.Root("password"), "Missing required argument",
+			"password challenges require password or password_wo.")
+	}
+	if !config.ResourceType.IsUnknown() &&
+		(config.ResourceType.IsNull() || config.ResourceType.ValueString() == resourceTypeAPI) {
+		diags.AddAttributeError(path.Root("resource_type"), "Invalid argument combination",
+			"Password challenges apply to functions and sites only. Set resource_type to functions or sites, "+
+				"with resource_id naming one.")
 	}
 	return diags
 }
@@ -411,6 +533,8 @@ func planChangesRule(plan, state ruleResourceModel) bool {
 		{plan.ResourceType, state.ResourceType}, {plan.ResourceID, state.ResourceID},
 		{plan.Priority, state.Priority}, {plan.Enabled, state.Enabled}, {plan.Conditions, state.Conditions},
 		{plan.ChallengeType, state.ChallengeType}, {plan.Difficulty, state.Difficulty}, {plan.TTL, state.TTL},
+		{plan.Password, state.Password}, {plan.PasswordWOVersion, state.PasswordWOVersion},
+		{plan.Attempts, state.Attempts}, {plan.AttemptsInterval, state.AttemptsInterval},
 		{plan.Limit, state.Limit}, {plan.Interval, state.Interval}, {plan.Key, state.Key},
 		{plan.MaxBucketSize, state.MaxBucketSize},
 		{plan.Location, state.Location}, {plan.StatusCode, state.StatusCode},
@@ -454,6 +578,10 @@ func (r *ruleResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 	if plan.ID.IsNull() || plan.ID.IsUnknown() {
 		spec.ID = id.Unique()
+	}
+	spec.Password = challengePassword(ctx, req.Config, plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	response, err := createRule(client, spec)
@@ -520,6 +648,7 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	plan.ID = state.ID
 	spec, diags := specFromModel(ctx, plan)
 	resp.Diagnostics.Append(diags...)
+	spec.Password = challengePassword(ctx, req.Config, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -577,6 +706,17 @@ func (r *ruleResource) ImportState(ctx context.Context, req resource.ImportState
 	default:
 		resp.Diagnostics.AddError("Invalid import ID", fmt.Sprintf("Expected %s, got: %s", expected, req.ID))
 	}
+}
+
+// challengePassword returns the password a password challenge is sent with,
+// from password_wo or password. password_wo is write-only, so it is absent
+// from the plan and has to be read from the configuration.
+func challengePassword(ctx context.Context, config tfsdk.Config, plan ruleResourceModel, diags *diag.Diagnostics) string {
+	if plan.Type.ValueString() != typeChallenge || plan.ChallengeType.ValueString() != challengeTypePassword {
+		return ""
+	}
+	passwordWO := common.WriteOnlyValue(ctx, config, "password_wo", diags)
+	return common.ResolveSecret(passwordWO, plan.Password)
 }
 
 func (r *ruleResource) client(projectID types.String, diags *diag.Diagnostics) (string, *waf.Waf, bool) {

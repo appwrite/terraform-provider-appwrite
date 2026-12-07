@@ -92,6 +92,57 @@ func (m typeDefaultInt64) PlanModifyInt64(ctx context.Context, req planmodifier.
 	}
 }
 
+// challengeDefaultInt64 defaults a challenge setting that only one challenge
+// type has: difficulty for compute challenges, the attempt limits for
+// password challenges. It is null for the other challenge type and for every
+// other rule type. A challenge_type left out is compute.
+type challengeDefaultInt64 struct {
+	challengeType string
+	value         int64
+}
+
+func defaultInt64ForChallenge(challengeType string, value int64) planmodifier.Int64 {
+	return challengeDefaultInt64{challengeType: challengeType, value: value}
+}
+
+func (m challengeDefaultInt64) Description(context.Context) string {
+	return fmt.Sprintf("Defaults to %d for %s challenge rules and is null otherwise.", m.value, m.challengeType)
+}
+
+func (m challengeDefaultInt64) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m challengeDefaultInt64) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	ruleType, known := configuredType(ctx, req.Config)
+	if !known {
+		resp.PlanValue = types.Int64Unknown()
+		return
+	}
+	if ruleType != typeChallenge {
+		resp.PlanValue = types.Int64Null()
+		return
+	}
+
+	var challengeType types.String
+	req.Config.GetAttribute(ctx, path.Root("challenge_type"), &challengeType)
+	configured := challengeType.ValueString()
+	if challengeType.IsNull() {
+		configured = challengeTypeCompute
+	}
+	switch {
+	case challengeType.IsUnknown():
+		resp.PlanValue = types.Int64Unknown()
+	case configured == m.challengeType:
+		resp.PlanValue = types.Int64Value(m.value)
+	default:
+		resp.PlanValue = types.Int64Null()
+	}
+}
+
 // maxBucketSizeDefault plans max_bucket_size as the server sets it when it is
 // not given: equal to limit for a token bucket rule, absent otherwise.
 type maxBucketSizeDefault struct{}
@@ -153,5 +204,6 @@ func replaceWhenConditionsCleared() planmodifier.List {
 var (
 	_ planmodifier.String = typeDefaultString{}
 	_ planmodifier.Int64  = typeDefaultInt64{}
+	_ planmodifier.Int64  = challengeDefaultInt64{}
 	_ planmodifier.Int64  = maxBucketSizeDefault{}
 )
