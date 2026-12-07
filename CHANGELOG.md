@@ -27,6 +27,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `appwrite_waf_rule` supports password challenges: `challenge_type =
+  "password"` asks a visitor to a function or site for a password, set with
+  `password` or the write-only `password_wo`, and `attempts` and
+  `attempts_interval` limit wrong passwords per IP. Appwrite keeps only a
+  hash, so the password is never read back. Appwrite Cloud only
+- `appwrite_site` manages `analytics`, which injects the analytics tracker
+  into the site's production domains. Turning it on needs the
+  `analytics.write` scope as well as `sites.write`. On Community Edition it
+  reads `false` and sends no request unless set to `true`. The `appwrite_site`
+  data source reports it too
+- `appwrite_proxy_rule` accepts `type = "smtp"`, which executes the function
+  named by `resource_id` for each email the domain receives. The function
+  needs email triggering turned on. Appwrite Cloud only
+- `appwrite_auth_user` can create a user from an existing password hash with
+  `password_hash`: `argon2`, `bcrypt`, `md5`, `phpass`, `sha`, `scrypt` or
+  `scryptModified`, with each algorithm's settings checked at plan time. It
+  needs `email`, is sensitive, conflicts with `password` and `password_wo`,
+  and changing it replaces the user
+- `appwrite_auth_user` manages `prefs`, a JSON-encoded object compared like
+  `appwrite_auth_team`'s so key order is not drift, and `mfa`. Both are left
+  as the server holds them when unset
 - `appwrite_monitor` manages a monitor on a project: an `http`, `dns`, `tcp`
   or `smtp` probe of a target, or a `usage` check of a metric against a
   threshold, with `rules` written as JSON query strings. One resource covers
