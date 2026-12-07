@@ -31,6 +31,10 @@ A user created from a hash needs `email`; `phone` is set once the user exists. `
 
 The hash is used only when the user is created. Appwrite never returns it, and replaces it with its own hash the first time the user signs in, so Terraform keeps the configured value in state and does not detect any change on the server. Changing `password_hash` replaces the user, which deletes its sessions and memberships. Removing it from the configuration changes nothing, and setting it on an imported user only records it.
 
+## Preferences
+
+`prefs` holds the user's preferences as a JSON object. Key order and number spelling are not shown as changes. Setting `prefs` replaces the whole object, and Appwrite cannot store an empty one, so preferences cannot be cleared once set. Leave `prefs` out to stop managing them: Terraform then records what the server holds, including what the user sets from a client, and changes nothing.
+
 {{ .SchemaMarkdown | trimspace }}
 
 {{ if .HasImport -}}

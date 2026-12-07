@@ -2,6 +2,7 @@ package user_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/appwrite/terraform-provider-appwrite/internal/acceptance"
@@ -142,4 +143,60 @@ resource "appwrite_auth_user" "hash" {
   }
 }
 `, hash)
+}
+
+func TestAccUserResource_prefs(t *testing.T) {
+	acceptance.ResourceTest(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.PreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccUserPrefsConfig(""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs", "{}"),
+				),
+			},
+			{
+				// jsonencode sorts keys and Appwrite keeps them in the order
+				// sent; neither is a diff.
+				Config: testAccUserPrefsConfig(`prefs = jsonencode({ theme = "dark", digest = { weekly = true }, limit = 10 })`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs",
+						`{"digest":{"weekly":true},"limit":10,"theme":"dark"}`),
+				),
+			},
+			{
+				ResourceName:            "appwrite_auth_user.prefs",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testAccUserPrefsConfig(`prefs = "{\"theme\": \"light\"}"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs", `{"theme": "light"}`),
+				),
+			},
+			{
+				// Removing them from the configuration leaves them as they are.
+				Config: testAccUserPrefsConfig(""),
+				Check:  resource.TestCheckResourceAttr("appwrite_auth_user.prefs", "prefs", `{"theme": "light"}`),
+			},
+			{
+				Config:      testAccUserPrefsConfig(`prefs = "{}"`),
+				ExpectError: regexp.MustCompile(`User preferences cannot be cleared`),
+			},
+		},
+	})
+}
+
+func testAccUserPrefsConfig(extra string) string {
+	return fmt.Sprintf(`
+resource "appwrite_auth_user" "prefs" {
+  id       = "tf-acc-test-prefs-user"
+  email    = "tf-acc-test-prefs-user@example.com"
+  password = "tf-acc-test-password"
+  %s
+}
+`, extra)
 }

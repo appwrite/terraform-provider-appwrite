@@ -27,6 +27,7 @@ var (
 	_ resource.ResourceWithConfigure      = &userResource{}
 	_ resource.ResourceWithImportState    = &userResource{}
 	_ resource.ResourceWithValidateConfig = &userResource{}
+	_ resource.ResourceWithModifyPlan     = &userResource{}
 )
 
 type userResource struct {
@@ -42,6 +43,7 @@ type userResourceModel struct {
 	PasswordWO        types.String `tfsdk:"password_wo"`
 	PasswordWOVersion types.Int64  `tfsdk:"password_wo_version"`
 	PasswordHash      types.Object `tfsdk:"password_hash"`
+	Prefs             types.String `tfsdk:"prefs"`
 	Status            types.Bool   `tfsdk:"status"`
 	Labels            types.List   `tfsdk:"labels"`
 	EmailVerification types.Bool   `tfsdk:"email_verification"`
@@ -110,6 +112,17 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Optional:    true,
 			},
 			"password_hash": passwordHashAttribute(),
+			"prefs": schema.StringAttribute{
+				Description: "The user's preferences, as a JSON-encoded object. Use jsonencode to write it and " +
+					"jsondecode to read it. When omitted, Terraform leaves the preferences as they are and " +
+					"reports what the server holds, including what the user sets from a client. Setting it " +
+					"replaces the whole object. Appwrite does not accept an empty object, so preferences cannot " +
+					"be cleared once set: \"{}\" is rejected at plan time for a user that has preferences.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{common.PrefsValidator{Subject: "user"}},
+			},
 			"status": schema.BoolAttribute{
 				Description: "Whether the user account is enabled. Defaults to true.",
 				Optional:    true,
@@ -163,6 +176,29 @@ func (r *userResource) ValidateConfig(ctx context.Context, req resource.Validate
 		return
 	}
 	resp.Diagnostics.Append(validatePasswordHash(model)...)
+}
+
+// ModifyPlan refuses, at plan time, to clear preferences that are already set.
+// Appwrite rejects an empty prefs object, so the apply would otherwise fail
+// part-way, after any other change in the same plan had been made.
+func (r *userResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var planned, current types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("prefs"), &planned)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("prefs"), &current)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if planned.IsNull() || planned.IsUnknown() || current.IsNull() || current.IsUnknown() {
+		return
+	}
+	if common.PrefsEqual(planned.ValueString(), common.EmptyPrefs) && !common.PrefsEqual(current.ValueString(), common.EmptyPrefs) {
+		resp.Diagnostics.AddAttributeError(path.Root("prefs"), "User preferences cannot be cleared",
+			"Appwrite does not accept an empty preferences object, so preferences cannot be removed once set. "+
+				"Set the keys you want to keep, or remove prefs from the configuration to stop managing them.")
+	}
 }
 
 func (r *userResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -244,6 +280,14 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		_, err = usersClient.UpdatePhone(userID, plan.Phone.ValueString())
 		if err != nil {
 			resp.Diagnostics.AddError("Error setting user phone", common.FormatError(err))
+			return
+		}
+	}
+	// A new user has no preferences, so only a configuration asking for
+	// some needs a request.
+	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), common.EmptyPrefs) {
+		if err = updatePrefs(usersClient, userID, plan.Prefs.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error setting user preferences", common.FormatError(err))
 			return
 		}
 	}
@@ -425,6 +469,18 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			return
 		}
 	}
+	// Preferences are written only when they differ from what the server
+	// holds. An omitted prefs plans as the prior value, which is what keeps a
+	// configuration that never mentions them from touching them.
+	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), current.Prefs.ValueString()) {
+		if err = updatePrefs(usersClient, id, plan.Prefs.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error updating user preferences", common.FormatError(err))
+			return
+		}
+		// The prefs route answers with the preferences alone, so the user is
+		// read back for its new update timestamp.
+		user = nil
+	}
 	// password_hash is used only on create, so a change that reaches here is
 	// one the plan let through without replacing the user: removing it, or
 	// first setting it on an imported user. Either is only recorded. After
@@ -469,6 +525,16 @@ func (r *userResource) ImportState(ctx context.Context, req resource.ImportState
 	resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, []byte("true"))...)
 }
 
+// updatePrefs replaces a user's preferences.
+func updatePrefs(client *users.Users, userID, prefs string) error {
+	object, err := common.DecodeJSONObject(prefs)
+	if err != nil {
+		return fmt.Errorf("decoding prefs: %w", err)
+	}
+	_, err = client.UpdatePrefs(userID, object)
+	return err
+}
+
 func (r *userResource) mapToState(ctx context.Context, user *models.User, model *userResourceModel, diagnostics *diag.Diagnostics) {
 	model.ID = types.StringValue(user.Id)
 	model.CreatedAt = types.StringValue(user.CreatedAt)
@@ -476,6 +542,16 @@ func (r *userResource) mapToState(ctx context.Context, user *models.User, model 
 	model.Status = types.BoolValue(user.Status)
 	model.EmailVerification = types.BoolValue(user.EmailVerification)
 	model.PhoneVerification = types.BoolValue(user.PhoneVerification)
+
+	// Preferences already in the model are kept when they hold the same
+	// object, so the configured spelling survives a refresh.
+	raw, err := common.RawPrefs(user.Decode)
+	if err == nil {
+		model.Prefs, err = common.PrefsForState(model.Prefs, raw)
+	}
+	if err != nil {
+		diagnostics.AddError("Error reading user preferences", err.Error())
+	}
 
 	if user.Name != "" {
 		model.Name = types.StringValue(user.Name)
