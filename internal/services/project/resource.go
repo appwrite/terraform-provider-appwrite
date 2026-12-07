@@ -144,7 +144,7 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	plan.OrganizationID = types.StringValue(organizationID)
-	r.mapToState(created, &plan)
+	mapProjectToState(created, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -177,7 +177,7 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 
 	state.OrganizationID = types.StringValue(organizationID)
-	r.mapToState(found, &state)
+	mapProjectToState(found, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -206,7 +206,7 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 
 	plan.OrganizationID = types.StringValue(organizationID)
-	r.mapToState(updated, &plan)
+	mapProjectToState(updated, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -262,7 +262,9 @@ func (r *projectResource) client(organizationID string) (*organization.Organizat
 	return appwrite.NewOrganization(r.clients.ClientForOrganization(organizationID)), nil
 }
 
-func (r *projectResource) mapToState(project *models.Project, model *projectResourceModel) {
+// mapProjectToState copies a project into the model. The data source reads with
+// it too, so the two cannot disagree on a field.
+func mapProjectToState(project *models.Project, model *projectResourceModel) {
 	model.ID = types.StringValue(project.Id)
 	model.Name = types.StringValue(project.Name)
 	model.Region = types.StringValue(project.Region)
