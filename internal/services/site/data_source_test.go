@@ -28,6 +28,7 @@ data "appwrite_site" "test" {
 					resource.TestCheckResourceAttr("data.appwrite_site.test", "name", "DS Test Site"),
 					resource.TestCheckResourceAttr("data.appwrite_site.test", "framework", "other"),
 					resource.TestCheckResourceAttr("data.appwrite_site.test", "enabled", "true"),
+					resource.TestCheckResourceAttr("data.appwrite_site.test", "analytics", "false"),
 					resource.TestCheckResourceAttrSet("data.appwrite_site.test", "created_at"),
 				),
 			},

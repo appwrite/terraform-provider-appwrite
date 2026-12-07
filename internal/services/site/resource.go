@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -52,6 +53,7 @@ type siteResourceModel struct {
 	RuntimeSpecification types.String `tfsdk:"runtime_specification"`
 	DeploymentRetention  types.Int64  `tfsdk:"deployment_retention"`
 	DeploymentID         types.String `tfsdk:"deployment_id"`
+	Analytics            types.Bool   `tfsdk:"analytics"`
 	CreatedAt            types.String `tfsdk:"created_at"`
 	UpdatedAt            types.String `tfsdk:"updated_at"`
 	ProjectID            types.String `tfsdk:"project_id"`
@@ -167,6 +169,17 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "How many days to keep non-active deployments before automatic deletion.",
 				Optional:    true,
 			},
+			"analytics": schema.BoolAttribute{
+				Description: "Whether Appwrite Cloud injects its analytics tracker into pages served on the site's " +
+					"production domains. Turning it on links the site to an analytics property named after it, " +
+					"created on first use, and needs the analytics.write scope as well as sites.write; the " +
+					"pageviews and events it records are billed as analytics usage. Turning it off keeps the " +
+					"property and its data. Left unset, the setting is not managed. Appwrite Cloud only: " +
+					"Community Edition always reports false and cannot turn it on.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
 			"deployment_id": schema.StringAttribute{
 				Description:   "The active deployment ID.",
 				Computed:      true,
@@ -278,6 +291,20 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 		resp.Diagnostics.AddError("Error creating site", common.FormatError(err))
 		return
 	}
+
+	// A new site starts with analytics off, so only turning it on needs a
+	// request.
+	updated, err := updateAnalytics(sitesClient, site, plan.Analytics)
+	if err != nil {
+		// The site exists. Recording it lets Terraform taint it rather than
+		// lose track of it.
+		plan.ProjectID = types.StringValue(projectID)
+		r.mapToState(site, &plan)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		resp.Diagnostics.AddError("Error turning on site analytics", formatAnalyticsError(err))
+		return
+	}
+	site = updated
 
 	planned := plan
 
@@ -407,6 +434,12 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
+	site, err = updateAnalytics(sitesClient, site, plan.Analytics)
+	if err != nil {
+		resp.Diagnostics.AddError("Error updating site analytics", formatAnalyticsError(err))
+		return
+	}
+
 	planned := plan
 
 	plan.ProjectID = types.StringValue(projectID)
@@ -454,6 +487,34 @@ func (r *siteResource) ImportState(ctx context.Context, req resource.ImportState
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
+// analyticsScopes are what turning analytics on needs. Turning it off, or
+// re-applying it while it is on, needs only sites.write.
+var analyticsScopes = []string{"sites.write", "analytics.write"}
+
+// updateAnalytics turns the site's analytics on or off when the plan says
+// otherwise than the site does, and returns the site as it then is. Analytics
+// has its own route, which self-hosted Appwrite does not serve, so nothing is
+// sent when the plan leaves it as it is: a Community Edition site always
+// reads false, and stays that way.
+func updateAnalytics(client *sites.Sites, site *models.Site, planned types.Bool) (*models.Site, error) {
+	if planned.IsNull() || planned.IsUnknown() || planned.ValueBool() == site.AnalyticsEnabled {
+		return site, nil
+	}
+	return client.UpdateAnalytics(site.Id, planned.ValueBool())
+}
+
+// formatAnalyticsError explains a failed analytics request. A 404 without an
+// Appwrite error type is a server with no analytics route at all, which is
+// what self-hosted Appwrite returns.
+func formatAnalyticsError(err error) string {
+	if common.IsNotFoundError(err) && common.ErrorType(err) == "" {
+		return "the site analytics API is not served at this endpoint (status 404). Site analytics is available " +
+			"only on Appwrite Cloud; leave analytics unset or false on Community Edition."
+	}
+	return common.FormatErrorWithAuthGuidance(err,
+		common.ProjectCredentialGuidance("appwrite_site analytics", analyticsScopes...))
+}
+
 func (r *siteResource) mapToState(site *models.Site, model *siteResourceModel) {
 	model.ID = types.StringValue(site.Id)
 	model.Name = types.StringValue(site.Name)
@@ -463,6 +524,8 @@ func (r *siteResource) mapToState(site *models.Site, model *siteResourceModel) {
 	model.Logging = types.BoolValue(site.Logging)
 	model.Timeout = types.Int64Value(int64(site.Timeout))
 	model.DeploymentID = types.StringValue(site.DeploymentId)
+	// Community Edition has no such field; the SDK reads its absence as false.
+	model.Analytics = types.BoolValue(site.AnalyticsEnabled)
 	model.BuildSpecification = types.StringValue(site.BuildSpecification)
 	model.RuntimeSpecification = types.StringValue(site.RuntimeSpecification)
 	model.CreatedAt = types.StringValue(site.CreatedAt)

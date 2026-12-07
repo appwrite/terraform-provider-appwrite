@@ -32,6 +32,7 @@ type siteDataSourceModel struct {
 	BuildCommand    types.String `tfsdk:"build_command"`
 	OutputDirectory types.String `tfsdk:"output_directory"`
 	DeploymentID    types.String `tfsdk:"deployment_id"`
+	Analytics       types.Bool   `tfsdk:"analytics"`
 	CreatedAt       types.String `tfsdk:"created_at"`
 	UpdatedAt       types.String `tfsdk:"updated_at"`
 	ProjectID       types.String `tfsdk:"project_id"`
@@ -97,6 +98,11 @@ func (d *siteDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, r
 				Description: "The site creation timestamp.",
 				Computed:    true,
 			},
+			"analytics": schema.BoolAttribute{
+				Description: "Whether Appwrite Cloud injects its analytics tracker into pages served on the " +
+					"site's production domains. Always false on Community Edition.",
+				Computed: true,
+			},
 			"updated_at": schema.StringAttribute{
 				Description: "The site last update timestamp.",
 				Computed:    true,
@@ -154,6 +160,7 @@ func (d *siteDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	config.Logging = types.BoolValue(site.Logging)
 	config.Timeout = types.Int64Value(int64(site.Timeout))
 	config.DeploymentID = types.StringValue(site.DeploymentId)
+	config.Analytics = types.BoolValue(site.AnalyticsEnabled)
 	config.CreatedAt = types.StringValue(site.CreatedAt)
 	config.UpdatedAt = types.StringValue(site.UpdatedAt)
 
