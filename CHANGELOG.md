@@ -27,6 +27,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Apps on Appwrite Cloud projects, the OAuth2 clients a project's own OAuth2
+  server issues tokens to. They need a project key with the `apps.read` and
+  `apps.write` scopes:
+  - `appwrite_app` manages an app: redirect URIs, client type, consent-screen
+    details, labels, the owning team and the scopes it asks for when a team
+    installs it. Removing `team_id` leaves the owner as it is, since Appwrite
+    cannot take an app away from its team, and the `official` label is
+    refused, because Appwrite then refuses every change to the app, including
+    its deletion
+  - `appwrite_app_secret` creates a client secret for a confidential app.
+    Appwrite shows it only at creation, so it is kept in state as sensitive
+    and an imported secret has none; destroying it revokes it
+  - `appwrite_app_key` creates a key the app's backend uses to list its
+    installations and create installation access tokens; destroying it
+    revokes it
+- `appwrite_auth_team_installation` installs a project's app on one of the
+  project's teams, with optional `authorization_details`. It needs a project
+  key with the `teams.read` and `teams.write` scopes; Appwrite Cloud only
+- `appwrite_organization_installation` installs an app registered on the
+  Appwrite Console on an organization. It needs an organization key created
+  by an owner, with the `organization.installations.read` and
+  `organization.installations.write` scopes; Appwrite Cloud only
 - `appwrite_storage_file_token` manages a token that lets anyone holding its
   `secret` view or download one file, whatever the bucket's permissions say.
   `expire` updates in place, and `secret` is a sensitive computed value
