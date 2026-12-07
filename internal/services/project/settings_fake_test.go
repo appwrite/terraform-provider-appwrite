@@ -45,6 +45,9 @@ type fakeProjectServer struct {
 
 	environments map[string]map[string]any
 	failCopy     bool
+	// failCreate fails an environment create with a server error before
+	// anything is created, as a transient fault would.
+	failCreate bool
 }
 
 func newFakeProjectServer(t *testing.T) (*fakeProjectServer, *httptest.Server) {
@@ -132,6 +135,10 @@ func (f *fakeProjectServer) serve(w http.ResponseWriter, r *http.Request) {
 		f.updateLDAP(w, body)
 
 	case r.Method == http.MethodPost && path == "/project/environments":
+		if f.failCreate {
+			f.fail(w, http.StatusInternalServerError, "general_server_error")
+			return
+		}
 		environmentID, _ := body["environmentId"].(string)
 		if _, exists := f.environments[environmentID]; exists {
 			f.fail(w, http.StatusConflict, "project_environment_already_exists")

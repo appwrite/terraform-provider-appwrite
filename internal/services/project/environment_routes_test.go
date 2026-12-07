@@ -114,6 +114,44 @@ func TestEnvironmentCopyNotQueued(t *testing.T) {
 	}
 }
 
+// A server error does not prove the request created the environment. When
+// the ID already belonged to one, adopting it would have the next apply
+// delete someone else's environment, so nothing is saved.
+func TestEnvironmentServerErrorKeepsExisting(t *testing.T) {
+	t.Parallel()
+	fake, server := newFakeProjectServer(t)
+	c := newCRUD(t, NewEnvironmentResource(), testClients(server.URL))
+
+	if _, errText := c.create(environmentPlan(t, "staging", "Staging")); errText != "" {
+		t.Fatalf("create: %s", errText)
+	}
+	fake.failCreate = true
+	state, errText := c.create(environmentPlan(t, "staging", "Staging", "user"))
+	if errText == "" {
+		t.Fatal("create succeeded, want the server's error")
+	}
+	if !state.Raw.IsNull() {
+		t.Error("the failed create saved the environment that was already there to state")
+	}
+}
+
+// Without resources nothing is copied, so a server error cannot be the copy
+// failing to queue, and nothing is saved.
+func TestEnvironmentServerErrorWithoutCopy(t *testing.T) {
+	t.Parallel()
+	fake, server := newFakeProjectServer(t)
+	fake.failCreate = true
+	c := newCRUD(t, NewEnvironmentResource(), testClients(server.URL))
+
+	state, errText := c.create(environmentPlan(t, "staging", "Staging"))
+	if errText == "" {
+		t.Fatal("create succeeded, want the server's error")
+	}
+	if !state.Raw.IsNull() {
+		t.Error("the failed create saved an environment to state")
+	}
+}
+
 func TestEnvironmentAlreadyExists(t *testing.T) {
 	t.Parallel()
 	_, server := newFakeProjectServer(t)

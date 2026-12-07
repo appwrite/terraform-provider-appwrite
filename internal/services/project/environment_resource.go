@@ -187,9 +187,17 @@ func (r *environmentResource) Create(ctx context.Context, req resource.CreateReq
 	}
 
 	environmentID := plan.ID.ValueString()
+	// A generated ID cannot belong to an environment already, so only one
+	// chosen in the configuration needs looking up. Anything but a clean
+	// not-found counts as taken: adopting by mistake gets the environment
+	// deleted on the next apply.
+	existedBefore := false
 	if plan.ID.IsNull() || plan.ID.IsUnknown() {
 		environmentID = id.Unique()
+	} else if _, err := client.GetEnvironment(environmentID); !common.IsNotFoundError(err) {
+		existedBefore = true
 	}
+	copyRequested := false
 	var opts []sdkproject.CreateEnvironmentOption
 	if !plan.Resources.IsNull() && !plan.Resources.IsUnknown() {
 		var resources []string
@@ -198,6 +206,7 @@ func (r *environmentResource) Create(ctx context.Context, req resource.CreateReq
 			return
 		}
 		sort.Strings(resources)
+		copyRequested = len(resources) > 0
 		opts = append(opts, client.WithCreateEnvironmentResources(resources))
 	}
 	plan.ProjectID = types.StringValue(projectID)
@@ -206,10 +215,17 @@ func (r *environmentResource) Create(ctx context.Context, req resource.CreateReq
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating project environment", r.formatError(err))
 		// Appwrite creates the environment before it queues the copy, and
-		// fails the request if the copy cannot be queued. Saving what was
-		// created marks it tainted, so the next apply deletes it and creates
-		// it again, as the error asks, instead of failing on its ID.
-		if common.ErrorType(err) != "project_environment_already_exists" {
+		// fails the request with a general_server_error if the copy cannot be
+		// queued. Saving what was created marks it tainted, so the next apply
+		// deletes it and creates it again, as the error asks, instead of
+		// failing on its ID.
+		//
+		// Only an environment this request must have created is saved: one
+		// that was absent before it, after a request that asked for a copy
+		// and failed the way a copy that was not queued fails. Any other
+		// environment under the ID is someone else's, and saving it would
+		// have the next apply delete it with its resources and users.
+		if !existedBefore && copyRequested && common.ErrorType(err) == "general_server_error" {
 			if existing, getErr := client.GetEnvironment(environmentID); getErr == nil {
 				mapEnvironmentToState(existing, &plan)
 				resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
