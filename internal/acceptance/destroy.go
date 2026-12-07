@@ -78,6 +78,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewStorage(projectScoped(t, attrs)).GetFile(attrs["bucket_id"], attrs["id"])
 		return err
 	},
+	// A token outlives its file and bucket, so this holds whichever the
+	// destroy reached first.
+	"appwrite_storage_file_token": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewTokens(projectScoped(t, attrs)).Get(attrs["id"])
+		return err
+	},
 	"appwrite_function": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewFunctions(projectScoped(t, attrs)).Get(attrs["id"])
 		return err

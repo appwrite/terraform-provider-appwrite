@@ -253,6 +253,7 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		webhooksvc.NewWebhookResource,
 		subscribersvc.NewSubscriberResource,
 		filesvc.NewFileResource,
+		filesvc.NewTokenResource,
 		functionsvc.NewFunctionResource,
 		functionsvc.NewVariableResource,
 		sitesvc.NewSiteResource,

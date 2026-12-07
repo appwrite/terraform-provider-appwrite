@@ -1,0 +1,73 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Storage"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+A token is a way to share one file without changing its permissions: append
+the `secret` to the file's view, download or preview URL as the `token` query
+parameter, and Appwrite serves the file to whoever makes the request. The
+`secret` is a JWT that also encodes `expire`, so it changes whenever `expire`
+does. A secret works until the earlier of the expiry it encodes and the
+token's current one: after moving `expire` later, hand out the new `secret`;
+after moving it earlier or destroying the token, the old one stops working
+too. The secret is readable for as long as the token exists, including after
+import.
+
+A standard project API key with `tokens.read` and `tokens.write` scopes is
+required. Configure it with the provider's `api_key` attribute or
+`APPWRITE_API_KEY`. File tokens are available on Appwrite Cloud and Community
+Edition.
+
+`expire` is the only argument that changes in place. Appwrite refuses an
+expiry in the past, so a token whose `expire` has passed cannot be re-created
+with the same value: changing `bucket_id` or `file_id` then fails until
+`expire` is moved forward or removed. An expired token is not deleted; it stays
+in state, and in Appwrite, until it is destroyed.
+
+A token belongs to the file it was issued for, not to its ID. Deleting the file
+or its bucket does not delete the token, and the token does not work for a
+file re-created under the same ID; use `replace_triggered_by`, as in the
+example, to issue a new token along with the file.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project and token ID. The token names its own
+bucket and file, so they are not part of the ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `project_id` is configured on the provider, the token ID alone can be used:
+
+```shell
+terraform import appwrite_storage_file_token.report token-id
+```
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_storage_file_token.report
+  id = "project-id/token-id"
+}
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_storage_file](storage_file.md) - Manage the file the token grants access to
+- [appwrite_storage_bucket](storage_bucket.md) - Manage the bucket holding the file
