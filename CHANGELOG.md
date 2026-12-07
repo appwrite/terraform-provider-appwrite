@@ -27,6 +27,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `appwrite_storage_file_token` manages a token that lets anyone holding its
+  `secret` view or download one file, whatever the bucket's permissions say.
+  `expire` updates in place, and `secret` is a sensitive computed value
+  Appwrite returns on every read, so it is available after import too. It
+  needs a project key with the `tokens.read` and `tokens.write` scopes
+- `appwrite_analytics_annotation` manages a note that marks a point in time on
+  an analytics property's charts. It needs a project key with the
+  `analytics.read` and `analytics.write` scopes; Appwrite Cloud only
+- `appwrite_organization_membership` manages the members of an Appwrite Cloud
+  organization and their roles. With an organization key Appwrite adds the
+  member at once, with no invitation email. It needs an organization key with
+  the `organization.memberships.read` and `organization.memberships.write`
+  scopes; granting `owner` needs a key an owner created
 - Data sources for `appwrite_monitor`, `appwrite_waf_rule`,
   `appwrite_analytics_property` and `appwrite_proxy_rule`, read by ID with the
   matching `*.read` scope; `appwrite_proxy_rule` can also be read by `domain`.

@@ -39,6 +39,45 @@
     }
   },
   "resources": {
+    "appwrite_analytics_annotation": {
+      "version": 0,
+      "attributes": {
+        "content": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "date": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "property_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "user_id": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_analytics_property": {
       "version": 0,
       "attributes": {
@@ -2348,6 +2387,61 @@
         }
       }
     },
+    "appwrite_organization_membership": {
+      "version": 0,
+      "attributes": {
+        "confirm": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "email": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "joined_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "organization_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "roles": {
+          "type": "tftypes.Set[tftypes.String]",
+          "required": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "user_email": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "user_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "user_name": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_postgresql_backup_policy": {
       "version": 0,
       "attributes": {
@@ -4087,6 +4181,45 @@
         "updated_at": {
           "type": "tftypes.String",
           "computed": true
+        }
+      }
+    },
+    "appwrite_storage_file_token": {
+      "version": 0,
+      "attributes": {
+        "accessed_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "bucket_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "expire": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "file_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "secret": {
+          "type": "tftypes.String",
+          "computed": true,
+          "sensitive": true
         }
       }
     },
