@@ -172,6 +172,12 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewApps(projectScoped(t, attrs)).GetKey(attrs["app_id"], attrs["id"])
 		return err
 	},
+	// An installation on a deleted team reads as team_not_found, a 404 like
+	// app_installation_not_found, so this holds whichever went first.
+	"appwrite_auth_team_installation": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewTeams(projectScoped(t, attrs)).GetInstallation(attrs["team_id"], attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err
