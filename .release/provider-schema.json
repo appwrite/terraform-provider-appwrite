@@ -4762,6 +4762,52 @@
     }
   },
   "data_sources": {
+    "appwrite_analytics_property": {
+      "version": 0,
+      "attributes": {
+        "allowed_origins": {
+          "type": "tftypes.List[tftypes.String]",
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "domain": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "enabled": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "identify_users": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_auth_team": {
       "version": 0,
       "attributes": {
@@ -4983,6 +5029,53 @@
         },
         "registrar": {
           "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_escalation": {
+      "version": 0,
+      "attributes": {
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "organization_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "repeat": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "steps": {
+          "type": "object",
+          "nesting": "list",
+          "computed": true
+        },
+        "steps.delay": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "steps.roles": {
+          "type": "tftypes.List[tftypes.String]",
+          "computed": true
+        },
+        "steps.user_ids": {
+          "type": "tftypes.List[tftypes.String]",
           "computed": true
         },
         "updated_at": {
@@ -5616,6 +5709,112 @@
         },
         "specifications.slug": {
           "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_monitor": {
+      "version": 0,
+      "attributes": {
+        "body": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "cooldown": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "domain": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "enabled": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
+        "escalation_id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "host": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "interval": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "method": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "notify": {
+          "type": "tftypes.List[tftypes.String]",
+          "computed": true
+        },
+        "port": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "record": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "resolver": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "rules": {
+          "type": "tftypes.List[tftypes.String]",
+          "computed": true
+        },
+        "severity": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "status": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "timeout": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "tls_mode": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "url": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "window": {
+          "type": "tftypes.Number",
           "computed": true
         }
       }
@@ -6713,6 +6912,108 @@
         }
       }
     },
+    "appwrite_project": {
+      "version": 0,
+      "attributes": {
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "organization_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "region": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "status": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "team_id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_proxy_rule": {
+      "version": 0,
+      "attributes": {
+        "branch": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "domain": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "logs": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "redirect_resource_type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "redirect_status_code": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "redirect_url": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "renew_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "resource_id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "status": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_site": {
       "version": 0,
       "attributes": {
@@ -6959,6 +7260,108 @@
           "computed": true
         },
         "specifications.slug": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
+    "appwrite_waf_rule": {
+      "version": 0,
+      "attributes": {
+        "attempts": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "attempts_interval": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "challenge_type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "conditions": {
+          "type": "tftypes.List[tftypes.String]",
+          "computed": true
+        },
+        "created_at": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "description": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "difficulty": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "enabled": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "interval": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "key": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "limit": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "location": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "max_bucket_size": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "name": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "priority": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "resource_id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "resource_type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "status_code": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "strategy": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "ttl": {
+          "type": "tftypes.Number",
+          "computed": true
+        },
+        "type": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "updated_at": {
           "type": "tftypes.String",
           "computed": true
         }

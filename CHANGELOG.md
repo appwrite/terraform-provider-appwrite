@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Data sources for `appwrite_monitor`, `appwrite_waf_rule`,
+  `appwrite_analytics_property` and `appwrite_proxy_rule`, read by ID with the
+  matching `*.read` scope; `appwrite_proxy_rule` can also be read by `domain`.
+  A monitor's `headers` and a WAF rule's password are not exposed. Also
+  `appwrite_escalation` and `appwrite_project`, read by ID with an
+  organization key holding `escalations.read` or `projects.read`
 - `appwrite_waf_rule` supports password challenges: `challenge_type =
   "password"` asks a visitor to a function or site for a password, set with
   `password` or the write-only `password_wo`, and `attempts` and

@@ -1,0 +1,20 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Monitors"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+Use it to point an [appwrite_monitor](../resources/monitor.md) at an escalation that Terraform does not manage. An organization API key with the `escalations.read` scope is required. Configure it with the provider's `organization_api_key` attribute or `APPWRITE_ORGANIZATION_API_KEY`. Set `organization_id` on the provider or on this data source.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
