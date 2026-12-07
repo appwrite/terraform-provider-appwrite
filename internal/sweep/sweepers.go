@@ -92,6 +92,14 @@ func Register() {
 		Name: "appwrite_app",
 		F:    sweepApps,
 	})
+
+	// Environments are Cloud-only. Each is a whole project, billed under the
+	// one it belongs to, and a plan caps how many a project can have.
+	resource.AddTestSweepers("appwrite_project_environment", &resource.Sweeper{
+		Name: "appwrite_project_environment",
+		F:    sweepEnvironments,
+	})
+
 	resource.AddTestSweepers("appwrite_backup_policy", &resource.Sweeper{
 		Name: "appwrite_backup_policy",
 		F:    sweepBackupPolicies,
@@ -384,6 +392,37 @@ func sweepPlatforms(string) error {
 		e.ok()
 	}
 	return e.result("platforms")
+}
+
+func sweepEnvironments(string) error {
+	cfg, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	svc := appwrite.NewProject(cfg.Client())
+	list, err := svc.ListEnvironments()
+	if err != nil {
+		// Self-hosted Appwrite has no environment routes and answers 404,
+		// which means there is nothing to sweep rather than that the sweep
+		// failed.
+		var appErr *client.AppwriteError
+		if errors.As(err, &appErr) && appErr.GetStatusCode() == 404 {
+			return nil
+		}
+		return err
+	}
+	var e errs
+	for _, environment := range list.Environments {
+		if !Sweepable(environment.Id, environment.Name) {
+			continue
+		}
+		if _, err := svc.DeleteEnvironment(environment.Id); err != nil {
+			e.fail("environment", environment.Id, err)
+			continue
+		}
+		e.ok()
+	}
+	return e.result("environments")
 }
 
 func sweepBackupPolicies(string) error {

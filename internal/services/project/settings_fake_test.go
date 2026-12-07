@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// fakeProjectServer stands in for the project routes the labels, prefs and
-// LDAP resources use, with the behavior of their controllers in Appwrite
-// 2.7.5 and, for LDAP, Appwrite Cloud:
+// fakeProjectServer stands in for the project routes the labels, prefs, LDAP
+// and environment resources use, with the behavior of their controllers in
+// Appwrite 2.7.5 and, for LDAP and environments, Appwrite Cloud:
 //
 //   - PUT /project/labels drops duplicate labels and keeps the order;
 //   - PUT /project/prefs stores the object as given. A body holding {} keeps
@@ -23,7 +23,11 @@ import (
 //     sent, refuses a change to how the directory is reached without the
 //     bind password once one is stored, and refuses to enable LDAP without
 //     the add-on, hosts or a base DN. GET /project reports a port of 0 as the
-//     encryption's default and an empty user filter as the default filter.
+//     encryption's default and an empty user filter as the default filter;
+//   - POST /project/environments refuses an ID the project already uses, and
+//     creates the environment before it queues the copy of the project, so a
+//     copy that cannot be queued fails the request but leaves the
+//     environment.
 //
 // It records every request.
 type fakeProjectServer struct {
@@ -38,11 +42,15 @@ type fakeProjectServer struct {
 	ldapEnabled  bool
 	ldapAddon    bool
 	bindPassword string
+
+	environments map[string]map[string]any
+	failCopy     bool
 }
 
 func newFakeProjectServer(t *testing.T) (*fakeProjectServer, *httptest.Server) {
 	t.Helper()
-	f := &fakeProjectServer{t: t, labels: []string{}, prefs: map[string]any{}, ldap: map[string]any{}, ldapAddon: true}
+	f := &fakeProjectServer{t: t, labels: []string{}, prefs: map[string]any{}, ldap: map[string]any{}, ldapAddon: true,
+		environments: map[string]map[string]any{}}
 	server := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(server.Close)
 	return f, server
@@ -122,6 +130,41 @@ func (f *fakeProjectServer) serve(w http.ResponseWriter, r *http.Request) {
 
 	case r.Method == http.MethodPatch && path == "/project/ldap":
 		f.updateLDAP(w, body)
+
+	case r.Method == http.MethodPost && path == "/project/environments":
+		environmentID, _ := body["environmentId"].(string)
+		if _, exists := f.environments[environmentID]; exists {
+			f.fail(w, http.StatusConflict, "project_environment_already_exists")
+			return
+		}
+		f.environments[environmentID] = map[string]any{
+			"$id": environmentID, "projectId": fakeProjectID, "name": body["name"],
+			"$createdAt": "2026-01-01T00:00:00.000+00:00", "$updatedAt": "2026-01-01T00:00:00.000+00:00",
+		}
+		if resources, _ := body["resources"].([]any); len(resources) > 0 && f.failCopy {
+			f.fail(w, http.StatusInternalServerError, "general_server_error")
+			return
+		}
+		f.respond(w, http.StatusCreated, f.environments[environmentID])
+
+	case strings.HasPrefix(path, "/project/environments/"):
+		environmentID := strings.TrimPrefix(path, "/project/environments/")
+		environment, exists := f.environments[environmentID]
+		if !exists {
+			f.fail(w, http.StatusNotFound, "project_environment_not_found")
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			f.respond(w, http.StatusOK, environment)
+		case http.MethodPatch:
+			environment["name"] = body["name"]
+			environment["$updatedAt"] = "2026-01-02T00:00:00.000+00:00"
+			f.respond(w, http.StatusOK, environment)
+		case http.MethodDelete:
+			delete(f.environments, environmentID)
+			w.WriteHeader(http.StatusNoContent)
+		}
 
 	default:
 		f.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)

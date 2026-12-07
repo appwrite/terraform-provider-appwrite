@@ -233,6 +233,7 @@ func (p *appwriteProvider) Resources(_ context.Context) []func() resource.Resour
 		projectsvc.NewLabelsResource,
 		projectsvc.NewPrefsResource,
 		projectsvc.NewLDAPResource,
+		projectsvc.NewEnvironmentResource,
 		proxysvc.NewRuleResource,
 		wafsvc.NewRuleResource,
 		analyticssvc.NewPropertyResource,

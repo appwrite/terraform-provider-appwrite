@@ -140,6 +140,10 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewProxy(projectScoped(t, attrs)).GetRule(attrs["id"])
 		return err
 	},
+	"appwrite_project_environment": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewProject(projectScoped(t, attrs)).GetEnvironment(attrs["id"])
+		return err
+	},
 	"appwrite_project_platform": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewProject(projectScoped(t, attrs)).GetPlatform(attrs["id"])
 		return err

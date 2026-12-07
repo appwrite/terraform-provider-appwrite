@@ -1,0 +1,61 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Projects"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+-> **Note:** Project environments are available on Appwrite Cloud only, on a Pro plan or higher. The plan caps how many environments a project can have, and how many can be created in an hour.
+
+A standard project API key, for the project the environment belongs to, with the `project.read` and `project.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+An environment has no project ID of its own to pass. Requests act in it when they send the project's ID in the `X-Appwrite-Project` header and the environment's ID in `X-Appwrite-Environment`. The provider does not send that header, so resources inside an environment cannot be managed with it yet.
+
+## Copying the project
+
+`resources` copies the project into the environment when it is created. The environment is created at once, and the copy runs afterwards as a migration of the environment, so `terraform apply` finishes before the copy does. Follow it in the environment's migrations in the Console. A resource whose ID can be chosen keeps it in the copy.
+
+The copy is made once. Changes to the project afterwards do not reach the environment, and changing `resources` on an environment Terraform created replaces it: the environment is deleted, with everything in it, and the project is copied again.
+
+Copying `user` copies users as they are, password hashes included, so they can sign in to the environment with the same credentials as in the project. Keep that in mind before copying production users into an environment more people can reach. Users are copied newest first, and at most 90 of them: an environment can hold 100 users whatever its user limit policy says, and the rest is room for test accounts. The memberships of users left behind are not copied, even with `membership`. Users created in the environment later stay there; they never reach the project.
+
+Keys, webhooks, domain rules, messages and backup policies are never copied.
+
+~> **Note:** If Appwrite creates the environment but cannot queue the copy, the apply fails and the environment is saved to state as tainted, so the next apply deletes it and creates it again, as Appwrite asks.
+
+Destroying this resource deletes the environment with all of its resources and users. Appwrite removes it at once and deletes its data in the background.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with an environment ID, or a project ID and an environment ID:
+
+{{ codefile "shell" .ImportFile }}
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_project_environment.staging
+  id = "staging"
+}
+```
+
+Appwrite does not report what an environment was copied with, so an import leaves `resources` unset. Setting it afterwards is recorded without copying anything, and does not replace the environment.
+{{- end }}
+
+## See Also
+
+- [appwrite_project](project.md) - Manage projects
