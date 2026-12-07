@@ -221,9 +221,17 @@ func (f *fakeProjectServer) updateLDAP(w http.ResponseWriter, body map[string]an
 }
 
 func (f *fakeProjectServer) project() map[string]any {
-	project := map[string]any{"$id": fakeProjectID, "name": "Fake", "labels": f.labels, "ldapEnabled": f.ldapEnabled}
+	project := map[string]any{"$id": fakeProjectID, "name": "Fake", "labels": f.labels}
+	addLDAPFields(project, f.ldap, f.ldapEnabled)
+	return project
+}
+
+// addLDAPFields adds the LDAP settings to a project response the way Appwrite
+// reports them: stored values, or the defaults for those never set. Both fake
+// servers use it, so the LDAP resource reads the same from either.
+func addLDAPFields(project, ldap map[string]any, enabled bool) {
 	stored := func(key string, def any) any {
-		if value, ok := f.ldap[key]; ok {
+		if value, ok := ldap[key]; ok {
 			return value
 		}
 		return def
@@ -240,6 +248,7 @@ func (f *fakeProjectServer) project() map[string]any {
 	if userFilter == "" {
 		userFilter = "(uid={username})"
 	}
+	project["ldapEnabled"] = enabled
 	project["ldapHosts"] = stored("hosts", []any{})
 	project["ldapPort"] = port
 	project["ldapEncryption"] = encryption
@@ -255,7 +264,6 @@ func (f *fakeProjectServer) project() map[string]any {
 	project["ldapEmailAttribute"] = stored("emailAttribute", "mail")
 	project["ldapNameAttribute"] = stored("nameAttribute", "cn")
 	project["ldapPhoneAttribute"] = stored("phoneAttribute", "")
-	return project
 }
 
 func (f *fakeProjectServer) encodedPrefs() any {

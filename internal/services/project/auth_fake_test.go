@@ -62,14 +62,19 @@ type authState struct {
 	policies map[string]map[string]any
 	order    []string
 	mocks    map[string]map[string]any
+	// ldap is the LDAP configuration, which lives in the same attribute.
+	ldap        map[string]any
+	ldapEnabled bool
 }
 
 func (s *authState) clone() *authState {
 	c := &authState{
-		methods:  make(map[string]bool, len(s.methods)),
-		policies: make(map[string]map[string]any, len(s.policies)),
-		order:    append([]string(nil), s.order...),
-		mocks:    make(map[string]map[string]any, len(s.mocks)),
+		methods:     make(map[string]bool, len(s.methods)),
+		policies:    make(map[string]map[string]any, len(s.policies)),
+		order:       append([]string(nil), s.order...),
+		mocks:       make(map[string]map[string]any, len(s.mocks)),
+		ldap:        copyFields(s.ldap),
+		ldapEnabled: s.ldapEnabled,
 	}
 	for k, v := range s.methods {
 		c.methods[k] = v
@@ -226,6 +231,17 @@ func (f *fakeAuthServer) handle(s *authState, w http.ResponseWriter, r *http.Req
 	case r.Method == http.MethodGet && path == "/project":
 		f.respond(w, http.StatusOK, s.project())
 
+	case r.Method == http.MethodPatch && path == "/project/ldap":
+		for key, value := range body {
+			if key != "enabled" && key != "bindPassword" && value != nil {
+				s.ldap[key] = value
+			}
+		}
+		if enabled, sent := body["enabled"].(bool); sent {
+			s.ldapEnabled = enabled
+		}
+		f.respond(w, http.StatusOK, s.project())
+
 	case r.Method == http.MethodPatch && strings.HasPrefix(path, "/project/auth-methods/"):
 		id := strings.TrimPrefix(path, "/project/auth-methods/")
 		if _, ok := s.methods[id]; !ok {
@@ -317,7 +333,9 @@ func (s *authState) project() map[string]any {
 	for _, method := range authMethods {
 		methods = append(methods, map[string]any{"$id": method.id, "enabled": s.methods[method.id]})
 	}
-	return map[string]any{"$id": fakeProjectID, "name": "Fake", "authMethods": methods}
+	project := map[string]any{"$id": fakeProjectID, "name": "Fake", "authMethods": methods}
+	addLDAPFields(project, s.ldap, s.ldapEnabled)
+	return project
 }
 
 func (s *authState) policy(id string) map[string]any {
