@@ -1,4 +1,7 @@
 terraform {
+  # Write-only attributes, such as the SMTP password, need 1.11+.
+  required_version = ">= 1.11"
+
   required_providers {
     appwrite = {
       source = "appwrite/appwrite"

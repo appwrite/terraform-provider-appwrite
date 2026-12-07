@@ -29,5 +29,8 @@ output "vector_collection_dimension" {
 }
 
 output "index_status" {
-  value = one(appwrite_documentsdb_index.by_slug[*].status)
+  value = {
+    documentsdb = one(appwrite_documentsdb_index.by_slug[*].status)
+    vectorsdb   = one(appwrite_vectorsdb_index.by_source[*].status)
+  }
 }
