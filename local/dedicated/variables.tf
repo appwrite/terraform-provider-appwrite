@@ -50,7 +50,7 @@ variable "create_branches" {
 
 variable "backup_storage" {
   description = <<-EOT
-    Optional custom backup destination, applied to all three databases. Leave null to use
+    Optional custom backup destination, applied to all three databases, each under its own prefix. Leave null to use
     Appwrite's default storage. The API has no route to read this back, so Terraform cannot
     detect drift on it and destroying it only forgets it.
   EOT

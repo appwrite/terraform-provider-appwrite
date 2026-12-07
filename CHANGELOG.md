@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The `appwrite_domain` data source can find a domain by `domain` when its ID
+  is not the MD5 of its lowercase name, as with a domain bought or transferred
+  through Appwrite. The query it fell back to sent the name as a nested list,
+  which Appwrite refused as an invalid query value
 - `appwrite_project_key` reads, updates and deletes keys through the
   organization's console routes, `/v1/organization/projects/:projectId/keys`.
   Appwrite refuses an organization API key on the project-scoped
