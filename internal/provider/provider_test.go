@@ -92,6 +92,7 @@ func TestProviderSchema(t *testing.T) {
 		"appwrite_domain",
 		"appwrite_monitor",
 		"appwrite_escalation",
+		"appwrite_waf_rule",
 	}
 	for _, name := range wantDataSources {
 		if _, ok := resp.DataSourceSchemas[name]; !ok {

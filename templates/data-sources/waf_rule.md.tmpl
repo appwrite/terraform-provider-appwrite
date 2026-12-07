@@ -1,0 +1,22 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "WAF"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+The web application firewall is available on Appwrite Cloud only; self-hosted Appwrite does not serve its API. A standard project API key with the `wafRules.read` scope is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+Settings a rule's `type` does not use are null. See [appwrite_waf_rule](../resources/waf_rule.md) for how rules are evaluated and how conditions are written.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}

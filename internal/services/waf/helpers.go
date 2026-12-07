@@ -113,10 +113,14 @@ const (
 // type is what a server that has no WAF routes at all returns -- self-hosted
 // Appwrite answers with an HTML page -- and printing that page helps nobody.
 func formatError(err error) string {
+	return formatErrorWithGuidance(err, common.ProjectCredentialGuidance(resourceName, scopes...))
+}
+
+func formatErrorWithGuidance(err error, guidance string) string {
 	if isMissingRoute(err) {
 		return "the WAF API is not served at this endpoint (status 404). WAF rules are available only on Appwrite Cloud."
 	}
-	return common.FormatErrorWithAuthGuidance(err, common.ProjectCredentialGuidance(resourceName, scopes...))
+	return common.FormatErrorWithAuthGuidance(err, guidance)
 }
 
 // isMissingRoute reports a 404 that is not an Appwrite API error: the route
