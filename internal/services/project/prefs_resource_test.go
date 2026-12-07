@@ -28,7 +28,8 @@ resource "appwrite_project_prefs" "test" {
 	}
 
 	acceptance.ResourceTest(t, resource.TestCase{
-		PreCheck:                 func() { acceptance.PreCheck(t) },
+		// The prefs route arrived in Appwrite 2.7.0.
+		PreCheck:                 func() { acceptance.ServerVersionPreCheck(t, "2.7.0") },
 		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{

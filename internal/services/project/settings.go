@@ -14,6 +14,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
+// errorRouteNotFound is the error type Appwrite answers a route it does not
+// have with: an older server, or a self-hosted one for a Cloud-only feature.
+const errorRouteNotFound = "general_route_not_found"
+
 // emailTemplateTypes are the template types Appwrite 2.2.0 accepts, from
 // app/config/locale/templates.php.
 var emailTemplateTypes = []string{

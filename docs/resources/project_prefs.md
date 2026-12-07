@@ -2,12 +2,12 @@
 page_title: "Resource: appwrite_project_prefs"
 subcategory: "Projects"
 description: |-
-  Manages a project's preferences: a free-form JSON object Appwrite stores for the project and returns as stored. Every project has one, empty at first, so creating this resource replaces it rather than creating anything, and destroying it empties it. Use one per project: two would overwrite each other.
+  Manages a project's preferences: a free-form JSON object Appwrite stores for the project and returns as stored. Every project has one, empty at first, so creating this resource replaces it rather than creating anything, and destroying it empties it. Use one per project: two would overwrite each other. Requires Appwrite 2.7.0 or later.
 ---
 
 # Resource: appwrite_project_prefs
 
-Manages a project's preferences: a free-form JSON object Appwrite stores for the project and returns as stored. Every project has one, empty at first, so creating this resource replaces it rather than creating anything, and destroying it empties it. Use one per project: two would overwrite each other.
+Manages a project's preferences: a free-form JSON object Appwrite stores for the project and returns as stored. Every project has one, empty at first, so creating this resource replaces it rather than creating anything, and destroying it empties it. Use one per project: two would overwrite each other. Requires Appwrite 2.7.0 or later.
 
 Appwrite does not act on the preferences. They hold your own settings for the project, which your code can read back with `GET /v1/project/prefs`. The object replaces the project's whole set: a key added outside Terraform is removed on the next apply unless the configuration has it too.
 

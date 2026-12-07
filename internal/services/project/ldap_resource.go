@@ -433,7 +433,7 @@ func (r *ldapResource) formatError(err error) string {
 		return formatted + "\n\nEnabling LDAP sign-in needs the project's LDAP add-on. Turn it on in the " +
 			"project's settings in the Console, or apply with enabled = false to save the configuration " +
 			"without connecting."
-	case "general_route_not_found":
+	case errorRouteNotFound:
 		return formatted + "\n\nLDAP sign-in is available on Appwrite Cloud only."
 	}
 	return formatted

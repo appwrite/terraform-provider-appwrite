@@ -54,7 +54,7 @@ func (r *prefsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 		Description: "Manages a project's preferences: a free-form JSON object Appwrite stores for the project " +
 			"and returns as stored. Every project has one, empty at first, so creating this resource replaces it " +
 			"rather than creating anything, and destroying it empties it. Use one per project: two would " +
-			"overwrite each other.",
+			"overwrite each other. Requires Appwrite 2.7.0 or later.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   projectIDDescription,
@@ -214,7 +214,11 @@ func (r *prefsResource) client(configured types.String, diags *diag.Diagnostics)
 }
 
 func (r *prefsResource) formatError(err error) string {
-	return common.FormatErrorWithAuthGuidance(err, common.ProjectCredentialGuidance(prefsResourceName, prefsScopes...))
+	formatted := common.FormatErrorWithAuthGuidance(err, common.ProjectCredentialGuidance(prefsResourceName, prefsScopes...))
+	if common.ErrorType(err) == errorRouteNotFound {
+		return formatted + "\n\nThis Appwrite has no route for project preferences, which Appwrite 2.7.0 added."
+	}
+	return formatted
 }
 
 // projectPrefsBody is what the route is sent for a JSON object.

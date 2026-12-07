@@ -345,7 +345,7 @@ func (r *environmentResource) formatError(err error) string {
 	case "project_environment_nested":
 		return formatted + "\n\nproject_id names an environment. Environments belong to a regular project; " +
 			"use that project's ID."
-	case "general_route_not_found":
+	case errorRouteNotFound:
 		return formatted + "\n\nProject environments are available on Appwrite Cloud only."
 	}
 	return formatted

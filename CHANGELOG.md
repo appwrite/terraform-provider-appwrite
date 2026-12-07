@@ -39,8 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listing by, and `appwrite_project_prefs` the project's preferences as a
   JSON-encoded object compared as JSON. Both are singletons; destroying one
   empties it. They need a project key with the `project.read` and
-  `project.write` scopes. `appwrite_project` cannot set labels, since its
-  organization route takes only the name
+  `project.write` scopes, and `appwrite_project_prefs` needs Appwrite 2.7.0 or
+  later. `appwrite_project` cannot set labels, since its organization route
+  takes only the name
 - `appwrite_project_ldap` configures LDAP sign-in for a project. The bind
   password is write-only, set with `bind_password_wo` and
   `bind_password_wo_version`. Enabling it needs the project's LDAP add-on, and
