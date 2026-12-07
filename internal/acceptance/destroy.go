@@ -304,6 +304,35 @@ var resetChecks = map[string]fetchFunc{
 		}
 		return nil
 	},
+	"appwrite_project_ldap": func(t *testing.T, attrs map[string]string) error {
+		p, err := appwrite.NewProject(projectScoped(t, attrs)).Get()
+		if err != nil {
+			return fmt.Errorf("reading the project: %s", common.FormatError(err))
+		}
+		var set []string
+		if p.LdapEnabled {
+			set = append(set, "enabled")
+		}
+		if len(p.LdapHosts) > 0 {
+			set = append(set, "hosts")
+		}
+		for name, value := range map[string]string{
+			"base_dn":           p.LdapBaseDn,
+			"bind_dn":           p.LdapBindDn,
+			"certificate":       p.LdapCertificate,
+			"required_group_dn": p.LdapRequiredGroupDn,
+			"phone_attribute":   p.LdapPhoneAttribute,
+		} {
+			if value != "" {
+				set = append(set, name)
+			}
+		}
+		if len(set) > 0 {
+			sort.Strings(set)
+			return fmt.Errorf("LDAP still has %s set", strings.Join(set, ", "))
+		}
+		return nil
+	},
 	"appwrite_project_labels": func(t *testing.T, attrs map[string]string) error {
 		project, err := appwrite.NewProject(projectScoped(t, attrs)).Get()
 		if err != nil {

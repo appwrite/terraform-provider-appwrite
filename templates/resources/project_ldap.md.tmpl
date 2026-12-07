@@ -1,0 +1,56 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Projects"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+-> **Note:** LDAP sign-in is available on Appwrite Cloud only. Against a self-hosted Appwrite, applying this resource fails with `general_route_not_found`.
+
+A standard project API key with the `project.read` and `project.ldap.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+~> **Note:** While `enabled` is true, Appwrite connects to the directory and binds as the service account every time the configuration is saved, and rejects a configuration that fails with `user_ldap_directory_error` or `project_ldap_config_invalid`. The directory has to be reachable from Appwrite Cloud when you apply, on a public address. Enabling also needs the project's LDAP add-on, or the apply fails with `ldap_addon_required`. With `enabled = false` the configuration is saved without connecting and without the add-on.
+
+~> **Note:** Appwrite never returns the bind password, so a password changed outside Terraform is not detected. The provider sends `bind_password_wo` on every apply, since Appwrite refuses a change to the hosts, port, encryption, verification, certificate or `bind_dn` without the password once one is stored. Leaving `bind_password_wo` out clears the stored password.
+
+Every setting is sent on every apply, so a setting left out of the configuration is set to its default, and one changed in the Console is changed back. Leaving `port` out uses the port for the configured encryption: 636 for `ldaps`, 389 otherwise.
+
+Destroying this resource disables LDAP sign-in and clears the hosts, base DN, service account, password, certificate, group and phone mapping, and puts every other setting back to its default. Users who signed in with LDAP stay in the project, but can no longer sign in that way.
+
+To check a configuration against the directory without signing anyone in, use the `POST /v1/project/ldap/tests` endpoint.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project ID:
+
+{{ codefile "shell" .ImportFile }}
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_project_ldap.example
+  id = "project-id"
+}
+```
+
+An import cannot recover the bind password. Set `bind_password_wo` after importing, or the next apply clears it.
+{{- end }}
+
+## See Also
+
+- [appwrite_project_auth_methods](project_auth_methods.md) - Enable or disable sign-in methods
+- [appwrite_project_smtp](project_smtp.md) - Manage a project's custom SMTP server

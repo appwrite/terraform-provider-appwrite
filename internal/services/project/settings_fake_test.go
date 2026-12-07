@@ -4,19 +4,26 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 )
 
-// fakeProjectServer stands in for the project routes the labels and prefs
-// resources use, with the behavior of their Appwrite 2.7.5 controllers:
+// fakeProjectServer stands in for the project routes the labels, prefs and
+// LDAP resources use, with the behavior of their controllers in Appwrite
+// 2.7.5 and, for LDAP, Appwrite Cloud:
 //
 //   - PUT /project/labels drops duplicate labels and keeps the order;
 //   - PUT /project/prefs stores the object as given. A body holding {} keeps
 //     it as an object, which the route's validator refuses, while [] reaches
 //     it as an empty array and empties the preferences. A response that is
-//     empty at the top level is sent as {}.
+//     empty at the top level is sent as {};
+//   - PATCH /project/ldap keeps the stored value of every field it is not
+//     sent, refuses a change to how the directory is reached without the
+//     bind password once one is stored, and refuses to enable LDAP without
+//     the add-on, hosts or a base DN. GET /project reports a port of 0 as the
+//     encryption's default and an empty user filter as the default filter.
 //
 // It records every request.
 type fakeProjectServer struct {
@@ -26,11 +33,16 @@ type fakeProjectServer struct {
 	requests []authRequest
 	labels   []string
 	prefs    map[string]any
+
+	ldap         map[string]any
+	ldapEnabled  bool
+	ldapAddon    bool
+	bindPassword string
 }
 
 func newFakeProjectServer(t *testing.T) (*fakeProjectServer, *httptest.Server) {
 	t.Helper()
-	f := &fakeProjectServer{t: t, labels: []string{}, prefs: map[string]any{}}
+	f := &fakeProjectServer{t: t, labels: []string{}, prefs: map[string]any{}, ldap: map[string]any{}, ldapAddon: true}
 	server := httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(server.Close)
 	return f, server
@@ -108,14 +120,92 @@ func (f *fakeProjectServer) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		f.respond(w, http.StatusOK, f.encodedPrefs())
 
+	case r.Method == http.MethodPatch && path == "/project/ldap":
+		f.updateLDAP(w, body)
+
 	default:
 		f.t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 		f.fail(w, http.StatusNotFound, "general_route_not_found")
 	}
 }
 
+// ldapServerFields are the settings that say how the directory is reached.
+var ldapServerFields = []string{"hosts", "port", "encryption", "verification", "certificate", "bindDn"}
+
+func (f *fakeProjectServer) updateLDAP(w http.ResponseWriter, body map[string]any) {
+	if password, sent := body["bindPassword"]; !sent || password == nil {
+		for _, field := range ldapServerFields {
+			if value, sent := body[field]; sent && !reflect.DeepEqual(value, f.ldap[field]) && f.bindPassword != "" {
+				f.fail(w, http.StatusBadRequest, "general_argument_invalid")
+				return
+			}
+		}
+	}
+	updated := copyFields(f.ldap)
+	for key, value := range body {
+		if key != "enabled" && key != "bindPassword" && value != nil {
+			updated[key] = value
+		}
+	}
+	enabled := f.ldapEnabled
+	if value, sent := body["enabled"].(bool); sent {
+		enabled = value
+	}
+	if enabled {
+		if !f.ldapAddon {
+			f.fail(w, http.StatusForbidden, "ldap_addon_required")
+			return
+		}
+		hosts, _ := updated["hosts"].([]any)
+		if len(hosts) == 0 || updated["baseDn"] == "" || updated["baseDn"] == nil {
+			f.fail(w, http.StatusBadRequest, "project_ldap_config_invalid")
+			return
+		}
+	}
+	f.ldap = updated
+	f.ldapEnabled = enabled
+	if password, ok := body["bindPassword"].(string); ok {
+		f.bindPassword = password
+	}
+	f.respond(w, http.StatusOK, f.project())
+}
+
 func (f *fakeProjectServer) project() map[string]any {
-	return map[string]any{"$id": fakeProjectID, "name": "Fake", "labels": f.labels}
+	project := map[string]any{"$id": fakeProjectID, "name": "Fake", "labels": f.labels, "ldapEnabled": f.ldapEnabled}
+	stored := func(key string, def any) any {
+		if value, ok := f.ldap[key]; ok {
+			return value
+		}
+		return def
+	}
+	encryption := stored("encryption", "ldaps")
+	port := stored("port", 0.0)
+	if port == 0.0 {
+		port = 389.0
+		if encryption == "ldaps" {
+			port = 636.0
+		}
+	}
+	userFilter := stored("userFilter", "")
+	if userFilter == "" {
+		userFilter = "(uid={username})"
+	}
+	project["ldapHosts"] = stored("hosts", []any{})
+	project["ldapPort"] = port
+	project["ldapEncryption"] = encryption
+	project["ldapVerification"] = stored("verification", true)
+	project["ldapCertificate"] = stored("certificate", "")
+	project["ldapTimeout"] = stored("timeout", 10.0)
+	project["ldapBaseDn"] = stored("baseDn", "")
+	project["ldapBindDn"] = stored("bindDn", "")
+	project["ldapBindPassword"] = ""
+	project["ldapUserFilter"] = userFilter
+	project["ldapRequiredGroupDn"] = stored("requiredGroupDn", "")
+	project["ldapIdAttribute"] = stored("idAttribute", "entryUUID")
+	project["ldapEmailAttribute"] = stored("emailAttribute", "mail")
+	project["ldapNameAttribute"] = stored("nameAttribute", "cn")
+	project["ldapPhoneAttribute"] = stored("phoneAttribute", "")
+	return project
 }
 
 func (f *fakeProjectServer) encodedPrefs() any {
