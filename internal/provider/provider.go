@@ -318,6 +318,7 @@ func (p *appwriteProvider) DataSources(_ context.Context) []func() datasource.Da
 		escalationsvc.NewEscalationDataSource,
 		wafsvc.NewRuleDataSource,
 		analyticssvc.NewPropertyDataSource,
+		proxysvc.NewRuleDataSource,
 
 		dedicatedsvc.NewDatabaseDataSource(dedicatedsvc.EnginePostgresql),
 		dedicatedsvc.NewDatabaseDataSource(dedicatedsvc.EngineMysql),
