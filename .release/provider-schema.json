@@ -220,11 +220,66 @@
           "optional": true,
           "computed": true
         },
+        "mfa": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
         "name": {
           "type": "tftypes.String",
           "optional": true
         },
         "password": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true
+        },
+        "password_hash": {
+          "type": "object",
+          "nesting": "single",
+          "optional": true,
+          "sensitive": true
+        },
+        "password_hash.algorithm": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "password_hash.cpu_cost": {
+          "type": "tftypes.Number",
+          "optional": true
+        },
+        "password_hash.hash": {
+          "type": "tftypes.String",
+          "required": true,
+          "sensitive": true
+        },
+        "password_hash.length": {
+          "type": "tftypes.Number",
+          "optional": true
+        },
+        "password_hash.memory_cost": {
+          "type": "tftypes.Number",
+          "optional": true
+        },
+        "password_hash.parallel_cost": {
+          "type": "tftypes.Number",
+          "optional": true
+        },
+        "password_hash.salt": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true
+        },
+        "password_hash.salt_separator": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true
+        },
+        "password_hash.sha_version": {
+          "type": "tftypes.String",
+          "optional": true
+        },
+        "password_hash.signer_key": {
           "type": "tftypes.String",
           "optional": true,
           "sensitive": true
@@ -245,6 +300,11 @@
         },
         "phone_verification": {
           "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
+        "prefs": {
+          "type": "tftypes.String",
           "optional": true,
           "computed": true
         },
@@ -3638,6 +3698,11 @@
           "optional": true,
           "computed": true
         },
+        "analytics": {
+          "type": "tftypes.Bool",
+          "optional": true,
+          "computed": true
+        },
         "build_command": {
           "type": "tftypes.String",
           "optional": true
@@ -4500,6 +4565,16 @@
     "appwrite_waf_rule": {
       "version": 0,
       "attributes": {
+        "attempts": {
+          "type": "tftypes.Number",
+          "optional": true,
+          "computed": true
+        },
+        "attempts_interval": {
+          "type": "tftypes.Number",
+          "optional": true,
+          "computed": true
+        },
         "challenge_type": {
           "type": "tftypes.String",
           "optional": true,
@@ -4557,6 +4632,21 @@
         "name": {
           "type": "tftypes.String",
           "required": true
+        },
+        "password": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true
+        },
+        "password_wo": {
+          "type": "tftypes.String",
+          "optional": true,
+          "sensitive": true,
+          "write_only": true
+        },
+        "password_wo_version": {
+          "type": "tftypes.Number",
+          "optional": true
         },
         "priority": {
           "type": "tftypes.Number",
@@ -6626,6 +6716,10 @@
     "appwrite_site": {
       "version": 0,
       "attributes": {
+        "analytics": {
+          "type": "tftypes.Bool",
+          "computed": true
+        },
         "build_command": {
           "type": "tftypes.String",
           "computed": true

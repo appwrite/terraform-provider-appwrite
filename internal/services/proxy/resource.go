@@ -59,7 +59,7 @@ func (r *ruleResource) Metadata(_ context.Context, req resource.MetadataRequest,
 func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	replace := []planmodifier.String{stringplanmodifier.RequiresReplace()}
 	resp.Schema = schema.Schema{
-		Description: "Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, or redirecting a domain to a URL.",
+		Description: "Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, redirecting a domain to a URL, or executing a function for email the domain receives.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:   "The proxy rule ID.",
@@ -73,21 +73,21 @@ func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"type": schema.StringAttribute{
-				Description: "What the rule does: `site` or `function` serves that resource on the domain, `api` serves the Appwrite API, and `redirect` redirects to `redirect_url`. " +
+				Description: "What the rule does: `site` or `function` serves that resource on the domain, `api` serves the Appwrite API, `redirect` redirects to `redirect_url`, and `smtp` executes a function for each email the domain receives. `smtp` rules are available on Appwrite Cloud only. " +
 					common.ForcesReplacementNote,
 				Required:      true,
 				PlanModifiers: replace,
 				Validators:    []validator.String{stringvalidator.OneOf(ruleTypes...)},
 			},
 			"resource_id": schema.StringAttribute{
-				Description: "The ID of the site or function served by this rule. For a `redirect` rule, the site or function the rule is listed under, whose deletion also deletes the rule. " +
+				Description: "The ID of the site or function served by this rule, or for an `smtp` rule the function executed for incoming email. For a `redirect` rule, the site or function the rule is listed under, whose deletion also deletes the rule. " +
 					"Required for every type except `api`, which does not take it. " + common.ForcesReplacementNote,
 				Optional:      true,
 				PlanModifiers: replace,
 				Validators:    []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"branch": schema.StringAttribute{
-				Description: "The VCS branch that updates the rule automatically. Only for `site` and `function` rules. " +
+				Description: "The VCS branch that updates the rule automatically. Only for `site`, `function` and `smtp` rules. " +
 					common.ForcesReplacementNote,
 				Optional:      true,
 				PlanModifiers: replace,
@@ -181,7 +181,7 @@ func (r *ruleResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	rule, err := createRule(proxyClient, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Error creating proxy rule", common.FormatErrorWithAuthGuidance(err, common.ProjectCredentialGuidance("appwrite_proxy_rule", "rules.read", "rules.write")))
+		resp.Diagnostics.AddError("Error creating proxy rule", formatError(plan.Type.ValueString(), err))
 		return
 	}
 

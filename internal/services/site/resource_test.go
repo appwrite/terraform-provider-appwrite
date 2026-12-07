@@ -26,6 +26,9 @@ resource "appwrite_site" "test" {
 					resource.TestCheckResourceAttr("appwrite_site.test", "framework", "other"),
 					resource.TestCheckResourceAttr("appwrite_site.test", "build_runtime", "node-22"),
 					resource.TestCheckResourceAttr("appwrite_site.test", "enabled", "true"),
+					// Read from the site without a request of its own, so it
+					// works on Community Edition, which has no analytics.
+					resource.TestCheckResourceAttr("appwrite_site.test", "analytics", "false"),
 					resource.TestCheckResourceAttrSet("appwrite_site.test", "created_at"),
 				),
 			},
@@ -77,4 +80,46 @@ resource "appwrite_site" "test_nextjs" {
 			},
 		},
 	})
+}
+
+func TestAccSiteResource_analytics(t *testing.T) {
+	acceptance.ResourceTest(t, resource.TestCase{
+		// Site analytics is served by Appwrite Cloud only. Turning it on needs
+		// the analytics.write scope, and links an analytics property that the
+		// site keeps after it is turned off.
+		PreCheck:                 func() { acceptance.CloudPreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSiteAnalyticsConfig("analytics = true"),
+				Check:  resource.TestCheckResourceAttr("appwrite_site.test", "analytics", "true"),
+			},
+			{
+				ResourceName:            "appwrite_site.test",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"updated_at"},
+			},
+			{
+				Config: testAccSiteAnalyticsConfig("analytics = false"),
+				Check:  resource.TestCheckResourceAttr("appwrite_site.test", "analytics", "false"),
+			},
+			{
+				// Left unset, the setting is not managed and keeps its value.
+				Config: testAccSiteAnalyticsConfig(""),
+				Check:  resource.TestCheckResourceAttr("appwrite_site.test", "analytics", "false"),
+			},
+		},
+	})
+}
+
+func testAccSiteAnalyticsConfig(analytics string) string {
+	return `
+resource "appwrite_site" "test" {
+  name          = "tf-acc-test-site-analytics"
+  framework     = "other"
+  build_runtime = "node-22"
+  ` + analytics + `
+}
+`
 }

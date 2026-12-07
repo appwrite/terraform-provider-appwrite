@@ -26,3 +26,11 @@ resource "appwrite_proxy_rule" "apex" {
   resource_id            = appwrite_site.example.id
   redirect_resource_type = "site"
 }
+
+# Execute a function for each email sent to the domain (Appwrite Cloud only).
+# The function must have email triggering turned on.
+resource "appwrite_proxy_rule" "inbound_mail" {
+  domain      = "mail.example.com"
+  type        = "smtp"
+  resource_id = "inbound-mail-function"
+}

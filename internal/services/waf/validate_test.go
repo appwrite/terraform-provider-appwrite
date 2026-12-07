@@ -31,7 +31,20 @@ func nullModel(ruleType string) ruleResourceModel {
 		Location:      types.StringNull(),
 		StatusCode:    types.Int64Null(),
 		ProjectID:     types.StringNull(),
+
+		Password:          types.StringNull(),
+		PasswordWO:        types.StringNull(),
+		PasswordWOVersion: types.Int64Null(),
+		Attempts:          types.Int64Null(),
+		AttemptsInterval:  types.Int64Null(),
 	}
+}
+
+// passwordChallenge sets up a valid password challenge on a site.
+func passwordChallenge(m *ruleResourceModel) {
+	m.ChallengeType = types.StringValue(challengeTypePassword)
+	m.ResourceType, m.ResourceID = types.StringValue(resourceTypeSites), types.StringValue("site")
+	m.Password = types.StringValue("correct horse")
 }
 
 func TestValidateRuleConfig(t *testing.T) {
@@ -58,6 +71,40 @@ func TestValidateRuleConfig(t *testing.T) {
 		"challenge with settings": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
 			m.Difficulty, m.TTL, m.ChallengeType = i(5), i(900), s("compute")
 		}},
+		"password challenge": {ruleType: typeChallenge, edit: passwordChallenge},
+		"password challenge with settings": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.Attempts, m.AttemptsInterval, m.TTL = i(3), i(600), i(900)
+		}},
+		"password challenge with a write-only password": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.Password, m.PasswordWO, m.PasswordWOVersion = types.StringNull(), s("correct horse"), i(1)
+		}},
+		"password challenge without a password": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.Password = types.StringNull()
+		}, wantErrors: []string{"password challenges require password or password_wo"}},
+		"password challenge with a password unknown until apply": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.Password = types.StringUnknown()
+		}},
+		"password challenge on the project API": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.ResourceType, m.ResourceID = types.StringNull(), types.StringNull()
+		}, wantErrors: []string{"Password challenges apply to functions and sites only"}},
+		"password challenge with a difficulty": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			passwordChallenge(m)
+			m.Difficulty = i(2)
+		}, wantErrors: []string{"difficulty is used only by compute challenges"}},
+		"password settings on a compute challenge": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			m.Password, m.Attempts = s("correct horse"), i(3)
+		}, wantErrors: []string{"password is used only by password challenges", "attempts is used only by password challenges"}},
+		"password settings with an unknown challenge type": {ruleType: typeChallenge, edit: func(m *ruleResourceModel) {
+			m.ChallengeType, m.Password, m.Difficulty = types.StringUnknown(), s("correct horse"), i(2)
+		}},
+		"password on a deny rule": {ruleType: typeDeny, edit: func(m *ruleResourceModel) {
+			m.Password = s("correct horse")
+		}, wantErrors: []string{"password is used only by challenge rules"}},
 		"rate limit": {ruleType: typeRateLimit, edit: func(m *ruleResourceModel) { m.Limit, m.Interval = i(10), i(60) }},
 		"rate limit without limit and interval": {ruleType: typeRateLimit,
 			wantErrors: []string{"rateLimit rules require limit", "rateLimit rules require interval"}},

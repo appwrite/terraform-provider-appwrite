@@ -248,6 +248,35 @@ func TestMapRuleToStateNullsOtherTypesAndKeepsUnsetArgumentsNull(t *testing.T) {
 		t.Errorf("another type's settings leaked into state: limit %v, location %v, key %v", model.Limit, model.Location, model.Key)
 	}
 
+	// A password challenge reads its attempt limits from the configuration,
+	// and has no difficulty whatever the top level reports. The password is
+	// never returned, so the configured one is kept.
+	rule, err = decodeRule(rawModel(`{"$id": "r", "action": "challenge", "conditions": [],
+		"challengeType": "password", "difficulty": 3, "ttl": 900,
+		"config": {"type": "password", "ttl": 900, "attempts": 4, "attemptsInterval": 120}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	model.Password = types.StringValue("correct horse")
+	_ = mapRuleToState(ctx, rule, &model)
+	if model.ChallengeType.ValueString() != "password" || !model.Difficulty.IsNull() {
+		t.Errorf("challenge type %v, difficulty %v, want password and null", model.ChallengeType, model.Difficulty)
+	}
+	if model.Attempts.ValueInt64() != 4 || model.AttemptsInterval.ValueInt64() != 120 {
+		t.Errorf("attempts %v per %v, want 4 per 120", model.Attempts, model.AttemptsInterval)
+	}
+	if model.Password.ValueString() != "correct horse" {
+		t.Errorf("password = %v, want the configured one kept", model.Password)
+	}
+
+	// A compute challenge has no attempt limits.
+	rule, _ = decodeRule(rawModel(`{"$id": "r", "action": "challenge", "conditions": [],
+		"config": {"type": "compute", "difficulty": 2, "ttl": 900}}`))
+	_ = mapRuleToState(ctx, rule, &model)
+	if !model.Attempts.IsNull() || !model.AttemptsInterval.IsNull() || model.Difficulty.ValueInt64() != 2 {
+		t.Errorf("compute challenge read attempts %v per %v, difficulty %v", model.Attempts, model.AttemptsInterval, model.Difficulty)
+	}
+
 	// A description removed outside Terraform reads as "", which shows as a
 	// diff against the configured value rather than vanishing.
 	model.Description = types.StringValue("was set")

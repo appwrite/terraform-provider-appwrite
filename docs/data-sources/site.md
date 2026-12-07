@@ -34,6 +34,7 @@ output "site_framework" {
 
 ### Read-Only
 
+- `analytics` (Boolean) Whether Appwrite Cloud injects its analytics tracker into pages served on the site's production domains. Always false on Community Edition.
 - `build_command` (String) Custom build command.
 - `build_runtime` (String) The build runtime.
 - `created_at` (String) The site creation timestamp.

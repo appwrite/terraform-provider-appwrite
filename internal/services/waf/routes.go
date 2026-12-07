@@ -24,8 +24,15 @@ type ruleSpec struct {
 	Conditions []string
 
 	ChallengeType string
-	Difficulty    int
-	TTL           int
+	// Difficulty is sent only for compute challenges, and the password and
+	// attempt limits only for password challenges. The API rejects the
+	// password settings on a compute challenge, and ignores a difficulty on
+	// a password challenge.
+	Difficulty       int
+	TTL              int
+	Password         string
+	Attempts         int
+	AttemptsInterval int
 
 	Limit    int
 	Interval int
@@ -79,8 +86,16 @@ func createRule(client *waf.Waf, spec ruleSpec) (models.Model, error) {
 			client.WithCreateChallengeRulePriority(spec.Priority),
 			client.WithCreateChallengeRuleEnabled(spec.Enabled),
 			client.WithCreateChallengeRuleChallengeType(spec.ChallengeType),
-			client.WithCreateChallengeRuleDifficulty(spec.Difficulty),
 			client.WithCreateChallengeRuleTtl(spec.TTL),
+		}
+		if spec.ChallengeType == challengeTypePassword {
+			opts = append(opts,
+				client.WithCreateChallengeRulePassword(spec.Password),
+				client.WithCreateChallengeRuleAttempts(spec.Attempts),
+				client.WithCreateChallengeRuleAttemptsInterval(spec.AttemptsInterval),
+			)
+		} else {
+			opts = append(opts, client.WithCreateChallengeRuleDifficulty(spec.Difficulty))
 		}
 		if spec.ResourceID != "" {
 			opts = append(opts, client.WithCreateChallengeRuleResourceId(spec.ResourceID))
@@ -174,8 +189,21 @@ func updateRule(client *waf.Waf, spec ruleSpec) (models.Model, error) {
 			client.WithUpdateChallengeRulePriority(spec.Priority),
 			client.WithUpdateChallengeRuleEnabled(spec.Enabled),
 			client.WithUpdateChallengeRuleChallengeType(spec.ChallengeType),
-			client.WithUpdateChallengeRuleDifficulty(spec.Difficulty),
 			client.WithUpdateChallengeRuleTtl(spec.TTL),
+		}
+		if spec.ChallengeType == challengeTypePassword {
+			// The password is sent on every update, so the rule always has
+			// the one in the configuration. Appwrite keeps only its hash, so
+			// there is nothing to compare it with first.
+			opts = append(opts,
+				client.WithUpdateChallengeRuleAttempts(spec.Attempts),
+				client.WithUpdateChallengeRuleAttemptsInterval(spec.AttemptsInterval),
+			)
+			if spec.Password != "" {
+				opts = append(opts, client.WithUpdateChallengeRulePassword(spec.Password))
+			}
+		} else {
+			opts = append(opts, client.WithUpdateChallengeRuleDifficulty(spec.Difficulty))
 		}
 		if spec.Conditions != nil {
 			opts = append(opts, client.WithUpdateChallengeRuleConditions(spec.Conditions))

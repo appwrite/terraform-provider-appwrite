@@ -71,6 +71,17 @@ func TestRuleRoutes(t *testing.T) {
 			updateExtra: map[string]any{"challengeType": "compute", "difficulty": float64(4), "ttl": float64(3600)},
 		},
 		{
+			// A password challenge takes no difficulty, and a compute one
+			// none of the password settings.
+			name: "challenge password", route: "challenge",
+			spec: ruleSpec{Type: typeChallenge, ChallengeType: "password", Difficulty: 3, TTL: 3600,
+				Password: "correct horse", Attempts: 5, AttemptsInterval: 600},
+			createExtra: map[string]any{"challengeType": "password", "ttl": float64(3600),
+				"password": "correct horse", "attempts": float64(5), "attemptsInterval": float64(600)},
+			updateExtra: map[string]any{"challengeType": "password", "ttl": float64(3600),
+				"password": "correct horse", "attempts": float64(5), "attemptsInterval": float64(600)},
+		},
+		{
 			name: "rateLimit", route: "rate-limit",
 			spec:        ruleSpec{Type: typeRateLimit, Limit: 100, Interval: 60, Key: "userId", Strategy: strategyFixedWindow},
 			createExtra: map[string]any{"limit": float64(100), "interval": float64(60), "key": "userId", "strategy": "fixedWindow"},

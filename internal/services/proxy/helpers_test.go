@@ -60,6 +60,21 @@ func TestValidateRuleConfig(t *testing.T) {
 			return c
 		}(), errors: []string{"redirect_url", "redirect_status_code", "redirect_resource_type"}},
 
+		{name: "smtp", config: func() ruleResourceModel { c := base("smtp"); c.ResourceID = s("fn-id"); return c }()},
+		{name: "smtp with branch", config: func() ruleResourceModel {
+			c := base("smtp")
+			c.ResourceID = s("fn-id")
+			c.Branch = s("main")
+			return c
+		}()},
+		{name: "smtp without resource_id", config: base("smtp"), errors: []string{"resource_id"}},
+		{name: "smtp with redirect_url", config: func() ruleResourceModel {
+			c := base("smtp")
+			c.ResourceID = s("fn-id")
+			c.RedirectURL = s("https://example.org")
+			return c
+		}(), errors: []string{"redirect_url"}},
+
 		{name: "api", config: base("api")},
 		{name: "api with resource_id", config: func() ruleResourceModel { c := base("api"); c.ResourceID = s("site-id"); return c }(), errors: []string{"resource_id"}},
 		{name: "api with branch", config: func() ruleResourceModel { c := base("api"); c.Branch = s("main"); return c }(), errors: []string{"branch"}},
@@ -139,6 +154,43 @@ func TestMapRuleToState(t *testing.T) {
 		}
 		if !model.Branch.IsNull() {
 			t.Errorf("branch = %v, want null", model.Branch)
+		}
+	})
+
+	t.Run("smtp rule", func(t *testing.T) {
+		t.Parallel()
+		var model ruleResourceModel
+		mapRuleToState(&models.ProxyRule{
+			Id:                     "rule-id",
+			Domain:                 "mail.example.com",
+			Type:                   "deployment",
+			DeploymentResourceType: ptr("function"),
+			DeploymentResourceId:   "function-id",
+			RedirectStatusCode:     301,
+			Protocol:               "smtp",
+		}, &model)
+
+		// Only the protocol tells it from a function rule. Read as one, every
+		// plan would replace it.
+		if model.Type.ValueString() != "smtp" || model.ResourceID.ValueString() != "function-id" {
+			t.Errorf("type, resource_id = %v, %v, want smtp, function-id", model.Type, model.ResourceID)
+		}
+		if !model.RedirectStatusCode.IsNull() {
+			t.Errorf("redirect_status_code = %v, want null", model.RedirectStatusCode)
+		}
+	})
+
+	t.Run("function rule over http", func(t *testing.T) {
+		t.Parallel()
+		var model ruleResourceModel
+		mapRuleToState(&models.ProxyRule{
+			Type:                   "deployment",
+			DeploymentResourceType: ptr("function"),
+			DeploymentResourceId:   "function-id",
+			Protocol:               "http",
+		}, &model)
+		if model.Type.ValueString() != "function" {
+			t.Errorf("type = %v, want function", model.Type)
 		}
 	})
 

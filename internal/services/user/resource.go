@@ -15,16 +15,20 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 var (
-	_ resource.Resource                = &userResource{}
-	_ resource.ResourceWithConfigure   = &userResource{}
-	_ resource.ResourceWithImportState = &userResource{}
+	_ resource.Resource                   = &userResource{}
+	_ resource.ResourceWithConfigure      = &userResource{}
+	_ resource.ResourceWithImportState    = &userResource{}
+	_ resource.ResourceWithValidateConfig = &userResource{}
+	_ resource.ResourceWithModifyPlan     = &userResource{}
 )
 
 type userResource struct {
@@ -39,6 +43,9 @@ type userResourceModel struct {
 	Password          types.String `tfsdk:"password"`
 	PasswordWO        types.String `tfsdk:"password_wo"`
 	PasswordWOVersion types.Int64  `tfsdk:"password_wo_version"`
+	PasswordHash      types.Object `tfsdk:"password_hash"`
+	Prefs             types.String `tfsdk:"prefs"`
+	MFA               types.Bool   `tfsdk:"mfa"`
 	Status            types.Bool   `tfsdk:"status"`
 	Labels            types.List   `tfsdk:"labels"`
 	EmailVerification types.Bool   `tfsdk:"email_verification"`
@@ -106,6 +113,26 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Description: "Increment to apply a changed password_wo.",
 				Optional:    true,
 			},
+			"password_hash": passwordHashAttribute(),
+			"prefs": schema.StringAttribute{
+				Description: "The user's preferences, as a JSON-encoded object. Use jsonencode to write it and " +
+					"jsondecode to read it. When omitted, Terraform leaves the preferences as they are and " +
+					"reports what the server holds, including what the user sets from a client. Setting it " +
+					"replaces the whole object. Appwrite does not accept an empty object, so preferences cannot " +
+					"be cleared once set: \"{}\" is rejected at plan time for a user that has preferences.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				Validators:    []validator.String{common.PrefsValidator{Subject: "user"}},
+			},
+			"mfa": schema.BoolAttribute{
+				Description: "Whether the user must pass a second factor, such as an authenticator app or a " +
+					"verified email or phone, when signing in. When omitted, Terraform leaves it as it is and " +
+					"reports what the server holds, including a change the user makes from a client.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
 			"status": schema.BoolAttribute{
 				Description: "Whether the user account is enabled. Defaults to true.",
 				Optional:    true,
@@ -143,6 +170,44 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"project_id": common.ProjectIDAttribute(),
 		},
+	}
+}
+
+// ValidateConfig checks password_hash against its algorithm at plan time.
+func (r *userResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var hash types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(passwordHashArgument), &hash)...)
+	if resp.Diagnostics.HasError() || hash.IsNull() || hash.IsUnknown() {
+		return
+	}
+	var model passwordHashModel
+	resp.Diagnostics.Append(hash.As(ctx, &model, basetypes.ObjectAsOptions{})...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(validatePasswordHash(model)...)
+}
+
+// ModifyPlan refuses, at plan time, to clear preferences that are already set.
+// Appwrite rejects an empty prefs object, so the apply would otherwise fail
+// part-way, after any other change in the same plan had been made.
+func (r *userResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var planned, current types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("prefs"), &planned)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("prefs"), &current)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if planned.IsNull() || planned.IsUnknown() || current.IsNull() || current.IsUnknown() {
+		return
+	}
+	if common.PrefsEqual(planned.ValueString(), common.EmptyPrefs) && !common.PrefsEqual(current.ValueString(), common.EmptyPrefs) {
+		resp.Diagnostics.AddAttributeError(path.Root("prefs"), "User preferences cannot be cleared",
+			"Appwrite does not accept an empty preferences object, so preferences cannot be removed once set. "+
+				"Set the keys you want to keep, or remove prefs from the configuration to stop managing them.")
 	}
 }
 
@@ -201,13 +266,48 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		userID = id.Unique()
 	}
 
-	user, err := usersClient.Create(userID, opts...)
+	var user *models.User
+	if plan.PasswordHash.IsNull() || plan.PasswordHash.IsUnknown() {
+		user, err = usersClient.Create(userID, opts...)
+	} else {
+		var hash passwordHashModel
+		resp.Diagnostics.Append(plan.PasswordHash.As(ctx, &hash, basetypes.ObjectAsOptions{})...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		user, err = createUserFromHash(usersClient, userID, plan.Email.ValueString(), plan.Name.ValueString(), hash)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating user", common.FormatError(err))
 		return
 	}
 
 	userID = user.Id
+
+	// The routes that create a user from a password hash take no phone
+	// number, so it is set once the user exists.
+	if !plan.PasswordHash.IsNull() && !plan.Phone.IsNull() {
+		_, err = usersClient.UpdatePhone(userID, plan.Phone.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError("Error setting user phone", common.FormatError(err))
+			return
+		}
+	}
+	// A new user has MFA off and no preferences, so only a configuration
+	// asking for something else needs a request.
+	if !plan.MFA.IsNull() && !plan.MFA.IsUnknown() && plan.MFA.ValueBool() {
+		_, err = usersClient.UpdateMFA(userID, true)
+		if err != nil {
+			resp.Diagnostics.AddError("Error enabling user MFA", common.FormatError(err))
+			return
+		}
+	}
+	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), common.EmptyPrefs) {
+		if err = updatePrefs(usersClient, userID, plan.Prefs.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error setting user preferences", common.FormatError(err))
+			return
+		}
+	}
 
 	if !plan.Status.IsNull() && !plan.Status.IsUnknown() && !plan.Status.ValueBool() {
 		_, err = usersClient.UpdateStatus(userID, false)
@@ -386,6 +486,30 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 			return
 		}
 	}
+	if !plan.MFA.IsNull() && !plan.MFA.IsUnknown() && plan.MFA != current.MFA {
+		user, err = usersClient.UpdateMFA(id, plan.MFA.ValueBool())
+		if err != nil {
+			resp.Diagnostics.AddError("Error updating user MFA", common.FormatError(err))
+			return
+		}
+	}
+	// Preferences are written only when they differ from what the server
+	// holds. An omitted prefs plans as the prior value, which is what keeps a
+	// configuration that never mentions them from touching them.
+	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), current.Prefs.ValueString()) {
+		if err = updatePrefs(usersClient, id, plan.Prefs.ValueString()); err != nil {
+			resp.Diagnostics.AddError("Error updating user preferences", common.FormatError(err))
+			return
+		}
+		// The prefs route answers with the preferences alone, so the user is
+		// read back for its new update timestamp.
+		user = nil
+	}
+	// password_hash is used only on create, so a change that reaches here is
+	// one the plan let through without replacing the user: removing it, or
+	// first setting it on an imported user. Either is only recorded. After
+	// that the next change replaces the user like any other.
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, nil)...)
 
 	if user == nil {
 		user, err = usersClient.Get(id)
@@ -422,6 +546,17 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 func (r *userResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, importedKey, []byte("true"))...)
+}
+
+// updatePrefs replaces a user's preferences.
+func updatePrefs(client *users.Users, userID, prefs string) error {
+	object, err := common.DecodeJSONObject(prefs)
+	if err != nil {
+		return fmt.Errorf("decoding prefs: %w", err)
+	}
+	_, err = client.UpdatePrefs(userID, object)
+	return err
 }
 
 func (r *userResource) mapToState(ctx context.Context, user *models.User, model *userResourceModel, diagnostics *diag.Diagnostics) {
@@ -431,6 +566,17 @@ func (r *userResource) mapToState(ctx context.Context, user *models.User, model 
 	model.Status = types.BoolValue(user.Status)
 	model.EmailVerification = types.BoolValue(user.EmailVerification)
 	model.PhoneVerification = types.BoolValue(user.PhoneVerification)
+	model.MFA = types.BoolValue(user.Mfa)
+
+	// Preferences already in the model are kept when they hold the same
+	// object, so the configured spelling survives a refresh.
+	raw, err := common.RawPrefs(user.Decode)
+	if err == nil {
+		model.Prefs, err = common.PrefsForState(model.Prefs, raw)
+	}
+	if err != nil {
+		diagnostics.AddError("Error reading user preferences", err.Error())
+	}
 
 	if user.Name != "" {
 		model.Name = types.StringValue(user.Name)

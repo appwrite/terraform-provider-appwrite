@@ -2,12 +2,12 @@
 page_title: "Resource: appwrite_proxy_rule"
 subcategory: "Proxy"
 description: |-
-  Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, or redirecting a domain to a URL.
+  Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, redirecting a domain to a URL, or executing a function for email the domain receives.
 ---
 
 # Resource: appwrite_proxy_rule
 
-Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, or redirecting a domain to a URL.
+Manages a custom domain proxy rule: serving an Appwrite site, function or the Appwrite API on a domain, redirecting a domain to a URL, or executing a function for email the domain receives.
 
 A standard project API key with `rules.read` and `rules.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
 
@@ -42,6 +42,14 @@ resource "appwrite_proxy_rule" "apex" {
   resource_id            = appwrite_site.example.id
   redirect_resource_type = "site"
 }
+
+# Execute a function for each email sent to the domain (Appwrite Cloud only).
+# The function must have email triggering turned on.
+resource "appwrite_proxy_rule" "inbound_mail" {
+  domain      = "mail.example.com"
+  type        = "smtp"
+  resource_id = "inbound-mail-function"
+}
 ```
 
 ## Rule Types
@@ -52,8 +60,11 @@ resource "appwrite_proxy_rule" "apex" {
 | `function` | Executes a function. | `resource_id` (the function ID), optional `branch` |
 | `api` | Serves the Appwrite API. | none |
 | `redirect` | Redirects every request to `redirect_url`. | `redirect_url`, `redirect_status_code`, `resource_id`, `redirect_resource_type` |
+| `smtp` | Executes a function for each email the domain receives. Appwrite Cloud only. | `resource_id` (the function ID), optional `branch` |
 
 Each type's arguments are checked at plan time: a missing one, or one the type does not use, fails the plan.
+
+An `smtp` rule needs a function with email triggering turned on, which `appwrite_function` does not manage; turn it on in the Console first, or Appwrite rejects the rule. Mail is delivered once the domain's MX record points at Appwrite's mail host and a TXT record at `_appwrite.<domain>` holds the project ID. Until then the rule's `status` is not `verified`. Appwrite Cloud also accepts the project's generated email domain, which is verified at once.
 
 A `redirect` rule belongs to a site or function, named by `resource_id` and `redirect_resource_type`. The rule is listed among that resource's domains in the Console, and Appwrite deletes it when the site or function is deleted. Terraform then plans to create the rule again.
 
@@ -69,16 +80,16 @@ Appwrite checks the domain's DNS records when the rule is created. If they do no
 ### Required
 
 - `domain` (String) The custom domain name. Changing this forces a new resource to be created.
-- `type` (String) What the rule does: `site` or `function` serves that resource on the domain, `api` serves the Appwrite API, and `redirect` redirects to `redirect_url`. Changing this forces a new resource to be created.
+- `type` (String) What the rule does: `site` or `function` serves that resource on the domain, `api` serves the Appwrite API, `redirect` redirects to `redirect_url`, and `smtp` executes a function for each email the domain receives. `smtp` rules are available on Appwrite Cloud only. Changing this forces a new resource to be created.
 
 ### Optional
 
-- `branch` (String) The VCS branch that updates the rule automatically. Only for `site` and `function` rules. Changing this forces a new resource to be created.
+- `branch` (String) The VCS branch that updates the rule automatically. Only for `site`, `function` and `smtp` rules. Changing this forces a new resource to be created.
 - `project_id` (String) The Appwrite project ID. Defaults to the provider-level project_id. Changing this forces a new resource to be created.
 - `redirect_resource_type` (String) The type of the resource named by `resource_id` on a `redirect` rule: `site` or `function`. Required for `redirect` rules and not used by any other type. Changing this forces a new resource to be created.
 - `redirect_status_code` (Number) The HTTP status code a `redirect` rule responds with: 301, 302, 307 or 308. Required for `redirect` rules and not used by any other type. Changing this forces a new resource to be created.
 - `redirect_url` (String) The absolute URL a `redirect` rule redirects to. Required for `redirect` rules and not used by any other type. Changing this forces a new resource to be created.
-- `resource_id` (String) The ID of the site or function served by this rule. For a `redirect` rule, the site or function the rule is listed under, whose deletion also deletes the rule. Required for every type except `api`, which does not take it. Changing this forces a new resource to be created.
+- `resource_id` (String) The ID of the site or function served by this rule, or for an `smtp` rule the function executed for incoming email. For a `redirect` rule, the site or function the rule is listed under, whose deletion also deletes the rule. Required for every type except `api`, which does not take it. Changing this forces a new resource to be created.
 
 ### Read-Only
 

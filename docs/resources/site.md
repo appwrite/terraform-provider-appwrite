@@ -50,6 +50,7 @@ resource "appwrite_site" "docs" {
 ### Optional
 
 - `adapter` (String) The site framework adapter.
+- `analytics` (Boolean) Whether Appwrite Cloud injects its analytics tracker into pages served on the site's production domains. Turning it on links the site to an analytics property named after it, created on first use, and needs the analytics.write scope as well as sites.write; the pageviews and events it records are billed as analytics usage. Turning it off keeps the property and its data. Left unset, the setting is not managed. Appwrite Cloud only: Community Edition always reports false and cannot turn it on.
 - `build_command` (String) The build command used to build the site.
 - `build_specification` (String) Machine specification for deployment builds.
 - `deployment_retention` (Number) How many days to keep non-active deployments before automatic deletion.
@@ -108,6 +109,23 @@ resource "appwrite_site" "app" {
   provider_root_directory = "apps/web"
 }
 ```
+
+## Analytics
+
+On Appwrite Cloud, `analytics = true` injects Appwrite's analytics tracker into pages served on the site's production domains:
+
+```hcl
+resource "appwrite_site" "landing_page" {
+  name          = "landing-page"
+  framework     = "other"
+  build_runtime = "node-22"
+  analytics     = true
+}
+```
+
+Turning analytics on links the site to an analytics property named after it, creating one the first time, so the project key needs the `analytics.write` scope as well as `sites.write`. Recorded pageviews and events are billed as analytics usage. Turning it off stops the injection and keeps the property and its data, and turning it on again resumes the same property.
+
+Self-hosted Appwrite has no site analytics. There `analytics` always reads `false`, and leaving it unset or `false` sends no analytics request, so existing configurations are unaffected. Left unset on Cloud, the setting is not managed: Terraform records whatever the site has and changes nothing.
 
 ## See Also
 

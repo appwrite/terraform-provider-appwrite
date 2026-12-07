@@ -57,6 +57,10 @@ const (
 
 var strategies = []string{strategyFixedWindow, strategySlidingWindow, strategyTokenBucket}
 
+// What a challenge rule asks of a visitor: a proof of work their browser
+// computes, or a password they enter.
+var challengeTypes = []string{challengeTypeCompute, challengeTypePassword}
+
 // Limits and defaults the server applies. Defaults matter because the
 // type-specific arguments are planned with them when left unset, so the plan
 // shows what the server will store.
@@ -68,13 +72,25 @@ const (
 	minPriority          = -100000
 	maxPriority          = 100000
 
-	challengeTypeCompute = "compute"
-	minDifficulty        = 1
-	maxDifficulty        = 5
-	defaultDifficulty    = 3
-	minChallengeTTL      = 900
-	maxChallengeTTL      = 86400
-	defaultChallengeTTL  = 1800
+	challengeTypeCompute  = "compute"
+	challengeTypePassword = "password"
+	minDifficulty         = 1
+	maxDifficulty         = 5
+	defaultDifficulty     = 3
+	minChallengeTTL       = 900
+	maxChallengeTTL       = 86400
+	defaultChallengeTTL   = 1800
+
+	// A password challenge counts wrong passwords per visitor IP over a
+	// window, and makes the visitor wait once they run out.
+	minPasswordLength       = 8
+	maxPasswordLength       = 256
+	minAttempts             = 1
+	maxAttempts             = 100
+	defaultAttempts         = 10
+	minAttemptsInterval     = 60
+	maxAttemptsInterval     = 86400
+	defaultAttemptsInterval = 300
 
 	minLimit         = 1
 	maxLimit         = 1000000
@@ -145,23 +161,32 @@ type apiRule struct {
 	MaxBucketSize *int64  `json:"maxBucketSize"`
 	Location      *string `json:"location"`
 	StatusCode    *int64  `json:"statusCode"`
+
+	// A password challenge's attempt limits exist only in the configuration.
+	Attempts         *int64 `json:"-"`
+	AttemptsInterval *int64 `json:"-"`
 }
 
 // ruleConfig is the action-specific configuration the server stores. The
 // top-level fields are derived from it, but not on every route: reading a
 // rate limit rule returns the default strategy and a zero bucket size at the
 // top level whatever is stored. The configuration is the source of truth.
+//
+// A password challenge's configuration also holds a hash of its password,
+// which the API strips from every response.
 type ruleConfig struct {
-	Type          *string `json:"type"`
-	Difficulty    *int64  `json:"difficulty"`
-	TTL           *int64  `json:"ttl"`
-	Limit         *int64  `json:"limit"`
-	Interval      *int64  `json:"interval"`
-	Key           *string `json:"key"`
-	Strategy      *string `json:"strategy"`
-	MaxBucketSize *int64  `json:"maxBucketSize"`
-	Location      *string `json:"location"`
-	StatusCode    *int64  `json:"statusCode"`
+	Type             *string `json:"type"`
+	Difficulty       *int64  `json:"difficulty"`
+	TTL              *int64  `json:"ttl"`
+	Attempts         *int64  `json:"attempts"`
+	AttemptsInterval *int64  `json:"attemptsInterval"`
+	Limit            *int64  `json:"limit"`
+	Interval         *int64  `json:"interval"`
+	Key              *string `json:"key"`
+	Strategy         *string `json:"strategy"`
+	MaxBucketSize    *int64  `json:"maxBucketSize"`
+	Location         *string `json:"location"`
+	StatusCode       *int64  `json:"statusCode"`
 }
 
 // decodeRule reads a rule out of any WAF route's response.
@@ -187,6 +212,8 @@ func decodeRule(model models.Model) (*apiRule, error) {
 	rule.ChallengeType = prefer(config.Type, rule.ChallengeType)
 	rule.Difficulty = prefer(config.Difficulty, rule.Difficulty)
 	rule.TTL = prefer(config.TTL, rule.TTL)
+	rule.Attempts = config.Attempts
+	rule.AttemptsInterval = config.AttemptsInterval
 	rule.Limit = prefer(config.Limit, rule.Limit)
 	rule.Interval = prefer(config.Interval, rule.Interval)
 	rule.Key = prefer(config.Key, rule.Key)

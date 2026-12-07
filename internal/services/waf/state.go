@@ -22,9 +22,11 @@ func specFromModel(ctx context.Context, model ruleResourceModel) (ruleSpec, diag
 		Priority:     int(model.Priority.ValueInt64()),
 		Enabled:      model.Enabled.ValueBool(),
 
-		ChallengeType: model.ChallengeType.ValueString(),
-		Difficulty:    int(model.Difficulty.ValueInt64()),
-		TTL:           int(model.TTL.ValueInt64()),
+		ChallengeType:    model.ChallengeType.ValueString(),
+		Difficulty:       int(model.Difficulty.ValueInt64()),
+		TTL:              int(model.TTL.ValueInt64()),
+		Attempts:         int(model.Attempts.ValueInt64()),
+		AttemptsInterval: int(model.AttemptsInterval.ValueInt64()),
 
 		Limit:    int(model.Limit.ValueInt64()),
 		Interval: int(model.Interval.ValueInt64()),
@@ -77,15 +79,25 @@ func mapRuleToState(ctx context.Context, rule *apiRule, model *ruleResourceModel
 	model.Conditions = conditions
 
 	model.ChallengeType, model.Difficulty, model.TTL = types.StringNull(), types.Int64Null(), types.Int64Null()
+	model.Attempts, model.AttemptsInterval = types.Int64Null(), types.Int64Null()
 	model.Limit, model.Interval, model.MaxBucketSize = types.Int64Null(), types.Int64Null(), types.Int64Null()
 	model.Key, model.Strategy = types.StringNull(), types.StringNull()
 	model.Location, model.StatusCode = types.StringNull(), types.Int64Null()
 
+	// The password is never returned, so password and password_wo_version
+	// keep what the configuration last set.
 	switch rule.Action {
 	case typeChallenge:
 		model.ChallengeType = types.StringValue(valueOr(rule.ChallengeType, challengeTypeCompute))
-		model.Difficulty = types.Int64Value(valueOr(rule.Difficulty, defaultDifficulty))
 		model.TTL = types.Int64Value(valueOr(rule.TTL, defaultChallengeTTL))
+		// A password challenge stores no difficulty, though the top level
+		// of every response reports the default one.
+		if model.ChallengeType.ValueString() == challengeTypePassword {
+			model.Attempts = types.Int64Value(valueOr(rule.Attempts, defaultAttempts))
+			model.AttemptsInterval = types.Int64Value(valueOr(rule.AttemptsInterval, defaultAttemptsInterval))
+		} else {
+			model.Difficulty = types.Int64Value(valueOr(rule.Difficulty, defaultDifficulty))
+		}
 	case typeRateLimit:
 		model.Limit = types.Int64PointerValue(rule.Limit)
 		model.Interval = types.Int64PointerValue(rule.Interval)

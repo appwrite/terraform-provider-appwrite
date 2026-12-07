@@ -25,8 +25,11 @@ A standard project API key with `rules.read` and `rules.write` scopes is require
 | `function` | Executes a function. | `resource_id` (the function ID), optional `branch` |
 | `api` | Serves the Appwrite API. | none |
 | `redirect` | Redirects every request to `redirect_url`. | `redirect_url`, `redirect_status_code`, `resource_id`, `redirect_resource_type` |
+| `smtp` | Executes a function for each email the domain receives. Appwrite Cloud only. | `resource_id` (the function ID), optional `branch` |
 
 Each type's arguments are checked at plan time: a missing one, or one the type does not use, fails the plan.
+
+An `smtp` rule needs a function with email triggering turned on, which `appwrite_function` does not manage; turn it on in the Console first, or Appwrite rejects the rule. Mail is delivered once the domain's MX record points at Appwrite's mail host and a TXT record at `_appwrite.<domain>` holds the project ID. Until then the rule's `status` is not `verified`. Appwrite Cloud also accepts the project's generated email domain, which is verified at once.
 
 A `redirect` rule belongs to a site or function, named by `resource_id` and `redirect_resource_type`. The rule is listed among that resource's domains in the Console, and Appwrite deletes it when the site or function is deleted. Terraform then plans to create the rule again.
 
