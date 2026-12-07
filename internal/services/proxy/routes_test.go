@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/appwrite/sdk-for-go/v7/appwrite"
@@ -84,6 +85,18 @@ func TestRuleRoutes(t *testing.T) {
 			body:  map[string]any{"domain": "rule.example.com", "functionId": "function-id", "branch": "main"},
 		},
 		{
+			name:  "smtp",
+			plan:  ruleResourceModel{Type: s("smtp"), ResourceID: s("function-id"), Branch: null},
+			route: "/v1/proxy/rules/smtp",
+			body:  map[string]any{"domain": "rule.example.com", "functionId": "function-id"},
+		},
+		{
+			name:  "smtp with branch",
+			plan:  ruleResourceModel{Type: s("smtp"), ResourceID: s("function-id"), Branch: s("main")},
+			route: "/v1/proxy/rules/smtp",
+			body:  map[string]any{"domain": "rule.example.com", "functionId": "function-id", "branch": "main"},
+		},
+		{
 			name:  "api",
 			plan:  ruleResourceModel{Type: s("api"), ResourceID: null, Branch: null},
 			route: "/v1/proxy/rules/api",
@@ -143,5 +156,27 @@ func TestCreateRuleRejectsUnknownType(t *testing.T) {
 	}
 	if len(*requests) != 0 {
 		t.Errorf("sent %d requests for an unsupported type", len(*requests))
+	}
+}
+
+// TestSMTPRuleOnASelfHostedServer checks the error for a server without the
+// SMTP rule route, which self-hosted Appwrite answers with an HTML 404 page.
+func TestSMTPRuleOnASelfHostedServer(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("<html>Not found</html>"))
+	}))
+	t.Cleanup(server.Close)
+
+	plan := ruleResourceModel{Type: types.StringValue("smtp"), Domain: types.StringValue("mail.example.com"),
+		ResourceID: types.StringValue("function-id"), Branch: types.StringNull()}
+	_, err := createRule(testProxyClient(server.URL), plan)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if got := formatError(ruleTypeSMTP, err); !strings.Contains(got, "only on Appwrite Cloud") {
+		t.Errorf("formatError = %q, want it to say SMTP rules are Cloud-only", got)
 	}
 }

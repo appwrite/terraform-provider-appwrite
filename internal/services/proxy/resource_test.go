@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/appwrite/sdk-for-go/v7/appwrite"
 	"github.com/appwrite/terraform-provider-appwrite/internal/acceptance"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -149,6 +150,65 @@ func TestAccProxyRuleResource_redirectReplace(t *testing.T) {
 			},
 		},
 	})
+}
+
+// SMTP rules are served by Appwrite Cloud only, and Appwrite accepts one only
+// for a function that allows email triggering. appwrite_function does not
+// manage that setting, so the second step turns it on with the SDK first.
+func TestAccProxyRuleResource_smtp(t *testing.T) {
+	domain := testDomain("tf-acc-test-smtp")
+	projectID := os.Getenv("APPWRITE_PROJECT_ID")
+	functionID := fmt.Sprintf("tf-acc-test-smtp-%d", time.Now().UnixNano()%1e9)
+
+	acceptance.ResourceTest(t, resource.TestCase{
+		PreCheck:                 func() { acceptance.CloudPreCheck(t) },
+		ProtoV6ProviderFactories: acceptance.ProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccProxySMTPFunctionConfig(functionID),
+			},
+			{
+				PreConfig: func() {
+					functions := appwrite.NewFunctions(acceptance.ProjectClient(t))
+					_, err := functions.Update(functionID, "tf-acc-test-proxy-smtp",
+						functions.WithUpdateRuntime("node-22"), functions.WithUpdateEmailEnabled(true))
+					if err != nil {
+						t.Fatalf("enabling email triggering on the function: %v", err)
+					}
+				},
+				Config: testAccProxySMTPFunctionConfig(functionID) + fmt.Sprintf(`
+resource "appwrite_proxy_rule" "test" {
+  domain      = %q
+  type        = "smtp"
+  resource_id = appwrite_function.test.id
+}
+`, domain),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrSet("appwrite_proxy_rule.test", "id"),
+					resource.TestCheckResourceAttr("appwrite_proxy_rule.test", "domain", domain),
+					resource.TestCheckResourceAttr("appwrite_proxy_rule.test", "type", "smtp"),
+					resource.TestCheckResourceAttrPair("appwrite_proxy_rule.test", "resource_id", "appwrite_function.test", "id"),
+					resource.TestCheckNoResourceAttr("appwrite_proxy_rule.test", "redirect_status_code"),
+				),
+			},
+			{
+				ResourceName:      "appwrite_proxy_rule.test",
+				ImportState:       true,
+				ImportStateIdFunc: importID(projectID),
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccProxySMTPFunctionConfig(functionID string) string {
+	return fmt.Sprintf(`
+resource "appwrite_function" "test" {
+  id      = %q
+  name    = "tf-acc-test-proxy-smtp"
+  runtime = "node-22"
+}
+`, functionID)
 }
 
 func TestAccProxyRuleResource_invalidConfig(t *testing.T) {
