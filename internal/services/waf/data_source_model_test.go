@@ -11,7 +11,7 @@ import (
 )
 
 // The data source fills the resource's model with the resource's
-// mapRuleToState. An attribute added to the resource but not to the data
+// mapRuleToState and copies it into its own model. An attribute added to the resource but not to the data
 // source schema fails only at read time against a real server, so check here
 // that the model fits.
 func TestDataSourceModelFitsSchema(t *testing.T) {
@@ -43,7 +43,8 @@ func TestDataSourceModelFitsSchema(t *testing.T) {
 		Schema: schemaResp.Schema,
 		Raw:    tftypes.NewValue(schemaResp.Schema.Type().TerraformType(ctx), nil),
 	}
-	if diags := state.Set(ctx, &model); diags.HasError() {
+	dsModel := dataSourceModelFrom(model)
+	if diags := state.Set(ctx, &dsModel); diags.HasError() {
 		t.Errorf("the model does not fit the schema: %v", diags)
 	}
 }

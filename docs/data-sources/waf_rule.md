@@ -38,6 +38,8 @@ output "login_limit_per_minute" {
 
 ### Read-Only
 
+- `attempts` (Number) How many wrong passwords one visitor, counted by IP, may enter per attempts_interval. Null except on password challenges. The password itself is never returned.
+- `attempts_interval` (Number) The window, in seconds, attempts is counted over. Null except on password challenges.
 - `challenge_type` (String) The challenge a matching visitor must pass. Null except on challenge rules.
 - `conditions` (List of String) The conditions a request must all meet for the rule to match, each a JSON object. Null when the rule matches every request.
 - `created_at` (String) The rule creation timestamp in ISO 8601 format.
