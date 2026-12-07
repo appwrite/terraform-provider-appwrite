@@ -45,4 +45,7 @@ dist/
 *.tfstate
 *.tfstate.*
 *.tfvars
+# Saved plans hold the full configuration and, once resources exist, their state.
+tfplan
+*.tfplan
 .terraform.lock.hcl

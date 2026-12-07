@@ -79,6 +79,15 @@ resource "appwrite_mongo_branch" "preview" {
 }
 
 # --- Custom backup destination: opt-in, needs real bucket credentials -------
+# One bucket for all three, with each engine under its own prefix so their
+# backups never land on top of each other.
+
+locals {
+  backup_prefix = {
+    for engine in ["postgresql", "mysql", "mongo"] :
+    engine => join("/", compact([try(var.backup_storage.prefix, null), engine]))
+  }
+}
 
 resource "appwrite_postgresql_backup_storage" "offsite" {
   count = var.backup_storage == null ? 0 : 1
@@ -89,6 +98,32 @@ resource "appwrite_postgresql_backup_storage" "offsite" {
   access_key       = var.backup_storage.access_key
   secret_key       = var.backup_storage.secret_key
   region           = var.backup_storage.region
-  prefix           = var.backup_storage.prefix
+  prefix           = local.backup_prefix.postgresql
+  endpoint         = var.backup_storage.endpoint
+}
+
+resource "appwrite_mysql_backup_storage" "offsite" {
+  count = var.backup_storage == null ? 0 : 1
+
+  database_id      = appwrite_mysql_database.main.id
+  storage_provider = var.backup_storage.storage_provider
+  bucket           = var.backup_storage.bucket
+  access_key       = var.backup_storage.access_key
+  secret_key       = var.backup_storage.secret_key
+  region           = var.backup_storage.region
+  prefix           = local.backup_prefix.mysql
+  endpoint         = var.backup_storage.endpoint
+}
+
+resource "appwrite_mongo_backup_storage" "offsite" {
+  count = var.backup_storage == null ? 0 : 1
+
+  database_id      = appwrite_mongo_database.main.id
+  storage_provider = var.backup_storage.storage_provider
+  bucket           = var.backup_storage.bucket
+  access_key       = var.backup_storage.access_key
+  secret_key       = var.backup_storage.secret_key
+  region           = var.backup_storage.region
+  prefix           = local.backup_prefix.mongo
   endpoint         = var.backup_storage.endpoint
 }

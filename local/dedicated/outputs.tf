@@ -58,3 +58,21 @@ output "health" {
     mongo      = data.appwrite_mongo_database_status.main.health
   }
 }
+
+output "latest_backups" {
+  description = "The newest completed backup per engine, or null before the first nightly run."
+  value = {
+    postgresql = try(data.appwrite_postgresql_backups.main.backups[0].id, null)
+    mysql      = try(data.appwrite_mysql_backups.main.backups[0].id, null)
+    mongo      = try(data.appwrite_mongo_backups.main.backups[0].id, null)
+  }
+}
+
+output "versions" {
+  description = "The engine version each database runs, read back through the single-database data sources."
+  value = {
+    postgresql = data.appwrite_postgresql_database.main.version
+    mysql      = data.appwrite_mysql_database.main.version
+    mongo      = data.appwrite_mongo_database.main.version
+  }
+}
