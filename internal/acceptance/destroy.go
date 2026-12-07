@@ -158,6 +158,10 @@ var destroyChecks = map[string]fetchFunc{
 		_, err := appwrite.NewAnalytics(projectScoped(t, attrs)).GetAnnotation(attrs["property_id"], attrs["id"])
 		return err
 	},
+	"appwrite_app": func(t *testing.T, attrs map[string]string) error {
+		_, err := appwrite.NewApps(projectScoped(t, attrs)).Get(attrs["id"])
+		return err
+	},
 	"appwrite_monitor": func(t *testing.T, attrs map[string]string) error {
 		_, err := appwrite.NewMonitors(projectScoped(t, attrs)).Get(attrs["id"])
 		return err

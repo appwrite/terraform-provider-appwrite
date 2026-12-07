@@ -1,0 +1,56 @@
+---
+page_title: "{{.Type}}: {{.Name}}"
+subcategory: "Apps"
+description: |-
+  {{.Description}}
+---
+
+# {{.Type}}: {{.Name}}
+
+{{.Description}}
+
+An app is an OAuth2 client registered with the project's own OAuth2 server. Its `id` is the client ID the app sends when users authorize it, and the project's users see its name, description and URLs on the consent screen. A `confidential` app also authenticates with a client secret, created with [appwrite_app_secret](app_secret.md). Teams of the project can install the app with [appwrite_auth_team_installation](auth_team_installation.md), which grants it the `installation_scopes` it asks for, and the app's backend lists its installations with an [appwrite_app_key](app_key.md).
+
+Apps are available on Appwrite Cloud only; self-hosted Appwrite does not serve the Apps API. A standard project API key with `apps.read` and `apps.write` scopes is required. Configure it with the provider's `api_key` attribute or `APPWRITE_API_KEY`.
+
+Changing `id` or `project_id` replaces the app, which deletes its secrets, keys and installations and revokes every token issued to it. Every other argument is updated in place, and an optional argument removed from the configuration goes back to its default, except `team_id`: Appwrite can move an app to another team but cannot take it away from one, so removing `team_id` leaves the owner as it is.
+
+An app with client secrets cannot become `public`. Destroy its `appwrite_app_secret` resources in one apply, then change `type` in the next.
+
+{{ if .HasExample -}}
+## Example Usage
+
+{{ tffile .ExampleFile }}
+{{- end }}
+
+{{ .SchemaMarkdown | trimspace }}
+
+{{ if .HasImport -}}
+## Import
+
+Using `terraform import` with a project and app ID:
+
+{{ codefile "shell" .ImportFile }}
+
+When `project_id` is configured on the provider, the app ID alone can be used:
+
+```shell
+terraform import appwrite_app.dashboard dashboard
+```
+
+Using an import block (Terraform v1.5.0+):
+
+```hcl
+import {
+  to = appwrite_app.dashboard
+  id = "project-id/dashboard"
+}
+```
+{{- end }}
+
+## See Also
+
+- [appwrite_app_secret](app_secret.md) - Create a client secret for a confidential app
+- [appwrite_app_key](app_key.md) - Create a key the app's backend lists its installations with
+- [appwrite_auth_team_installation](auth_team_installation.md) - Install the app on a team
+- [appwrite_auth_team](auth_team.md) - Manage the team that owns the app
