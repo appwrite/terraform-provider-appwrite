@@ -77,7 +77,7 @@ func (r *teamResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
-				Validators: []validator.String{prefsValidator{}},
+				Validators: []validator.String{common.PrefsValidator{Subject: "team"}},
 			},
 			"created_at": schema.StringAttribute{
 				Description: "The team creation timestamp in ISO 8601 format.",
@@ -123,7 +123,7 @@ func (r *teamResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	if planned.IsNull() || planned.IsUnknown() || current.IsNull() || current.IsUnknown() {
 		return
 	}
-	if prefsEqual(planned.ValueString(), emptyPrefs) && !prefsEqual(current.ValueString(), emptyPrefs) {
+	if common.PrefsEqual(planned.ValueString(), common.EmptyPrefs) && !common.PrefsEqual(current.ValueString(), common.EmptyPrefs) {
 		resp.Diagnostics.AddAttributeError(path.Root("prefs"), "Team preferences cannot be cleared",
 			"Appwrite does not accept an empty preferences object, so preferences cannot be removed once set. "+
 				"Set the keys you want to keep, or remove prefs from the configuration to stop managing them.")
@@ -178,7 +178,7 @@ func (r *teamResource) Create(ctx context.Context, req resource.CreateRequest, r
 	// first: if setting its preferences fails, it is tainted and replaced on
 	// the next apply rather than left on the server with nothing in state
 	// pointing at it.
-	if !desired.IsNull() && !desired.IsUnknown() && !prefsEqual(desired.ValueString(), plan.Prefs.ValueString()) {
+	if !desired.IsNull() && !desired.IsUnknown() && !common.PrefsEqual(desired.ValueString(), plan.Prefs.ValueString()) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		if resp.Diagnostics.HasError() {
 			return
@@ -249,7 +249,7 @@ func (r *teamResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	// Preferences are written only when they differ from what the server
 	// holds. An omitted prefs plans as the prior value, which is what keeps a
 	// configuration that never mentions them from touching them.
-	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !prefsEqual(plan.Prefs.ValueString(), current.Prefs.ValueString()) {
+	if !plan.Prefs.IsNull() && !plan.Prefs.IsUnknown() && !common.PrefsEqual(plan.Prefs.ValueString(), current.Prefs.ValueString()) {
 		team, err = updatePrefs(teamsClient, team.Id, plan.Prefs.ValueString())
 		if err != nil {
 			resp.Diagnostics.AddError("Error updating team preferences", common.FormatError(err))
@@ -322,9 +322,9 @@ func mapTeamToState(team *models.Team, model *teamResourceModel) diag.Diagnostic
 // teamPrefs returns the team's preferences as they belong in state, given the
 // value already there.
 func teamPrefs(team *models.Team, prior types.String) (types.String, error) {
-	raw, err := rawPrefs(team.Decode)
+	raw, err := common.RawPrefs(team.Decode)
 	if err != nil {
 		return types.StringNull(), err
 	}
-	return prefsForState(prior, raw)
+	return common.PrefsForState(prior, raw)
 }
