@@ -136,27 +136,34 @@ func (d *siteDomainDataSource) Read(ctx context.Context, req datasource.ReadRequ
 
 	// Prefer a production ("manual" trigger) domain rule, which always
 	// serves the active deployment; fall back to the newest
-	// per-deployment preview rule.
+	// per-deployment preview rule. All queries restrict to site rules:
+	// functions share the deploymentResourceId space, so an unfiltered
+	// lookup could return a function deployment's domain.
+	siteQueries := func(extra ...string) []string {
+		queries := []string{
+			query.Equal("deploymentResourceId", siteID),
+			query.Equal("deploymentResourceType", "site"),
+		}
+		return append(queries, extra...)
+	}
+
 	var rules []models.ProxyRule
 	var err error
 	if deploymentID := config.DeploymentID.ValueString(); deploymentID != "" {
-		rules, err = listRules([]string{
-			query.Equal("deploymentResourceId", siteID),
+		rules, err = listRules(siteQueries(
 			query.Equal("deploymentId", deploymentID),
-		})
+		))
 	} else {
-		rules, err = listRules([]string{
-			query.Equal("deploymentResourceId", siteID),
+		rules, err = listRules(siteQueries(
 			query.Equal("trigger", "manual"),
 			query.OrderDesc("$createdAt"),
 			query.Limit(1),
-		})
+		))
 		if err == nil && len(rules) == 0 {
-			rules, err = listRules([]string{
-				query.Equal("deploymentResourceId", siteID),
+			rules, err = listRules(siteQueries(
 				query.OrderDesc("$createdAt"),
 				query.Limit(1),
-			})
+			))
 		}
 	}
 	if err != nil {
@@ -173,22 +180,29 @@ func (d *siteDomainDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	}
 
 	rule := rules[0]
-	previewDomain := rule.Domain
-	if config.DeploymentID.ValueString() == "" {
-		if previewRules, perr := listRules([]string{
-			query.Equal("deploymentResourceId", siteID),
+	previewDomain := types.StringNull()
+	if config.DeploymentID.ValueString() != "" {
+		previewDomain = types.StringValue(rule.Domain)
+	} else {
+		previewRules, perr := listRules(siteQueries(
 			query.Equal("trigger", "deployment"),
 			query.OrderDesc("$createdAt"),
 			query.Limit(1),
-		}); perr == nil && len(previewRules) > 0 {
-			previewDomain = previewRules[0].Domain
+		))
+		if perr != nil {
+			resp.Diagnostics.AddError("Error reading site preview domain", common.FormatErrorWithAuthGuidance(perr,
+				common.ProjectCredentialGuidance(siteDomainDataSourceName, siteDomainDataSourceScopes...)))
+			return
+		}
+		if len(previewRules) > 0 {
+			previewDomain = types.StringValue(previewRules[0].Domain)
 		}
 	}
 	config.ID = types.StringValue(rule.Id)
 	config.ProjectID = types.StringValue(projectID)
 	config.DeploymentID = types.StringValue(rule.DeploymentId)
 	config.Domain = types.StringValue(rule.Domain)
-	config.PreviewDomain = types.StringValue(previewDomain)
+	config.PreviewDomain = previewDomain
 	config.Status = types.StringValue(rule.Status)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
 }

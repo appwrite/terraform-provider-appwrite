@@ -38,7 +38,7 @@ data "appwrite_site_domain" "test" {
 `,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("data.appwrite_site_domain.test", "domain"),
-					resource.TestCheckResourceAttr("data.appwrite_site_domain.test", "site_id", "${appwrite_site.deploy_test.id}"),
+					resource.TestCheckResourceAttrPair("data.appwrite_site_domain.test", "site_id", "appwrite_site.deploy_test", "id"),
 					resource.TestCheckResourceAttrPair("data.appwrite_site_domain.test", "deployment_id", "appwrite_site_deployment.test", "id"),
 					resource.TestCheckResourceAttr("data.appwrite_site_domain.test", "status", "verified"),
 				),

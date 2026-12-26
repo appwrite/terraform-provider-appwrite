@@ -7659,6 +7659,41 @@
         }
       }
     },
+    "appwrite_site_domain": {
+      "version": 0,
+      "attributes": {
+        "deployment_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "domain": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "id": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "preview_domain": {
+          "type": "tftypes.String",
+          "computed": true
+        },
+        "project_id": {
+          "type": "tftypes.String",
+          "optional": true,
+          "computed": true
+        },
+        "site_id": {
+          "type": "tftypes.String",
+          "required": true
+        },
+        "status": {
+          "type": "tftypes.String",
+          "computed": true
+        }
+      }
+    },
     "appwrite_storage_bucket": {
       "version": 0,
       "attributes": {
