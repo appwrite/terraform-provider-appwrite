@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/appwrite/sdk-for-go/v7/appwrite"
+	"github.com/appwrite/sdk-for-go/v7/models"
 	"github.com/appwrite/sdk-for-go/v7/query"
 	"github.com/appwrite/terraform-provider-appwrite/internal/common"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -17,8 +18,9 @@ var (
 	_ datasource.DataSourceWithConfigure = &siteDomainDataSource{}
 )
 
-// Site domains live in the Rules service, not on the Site resource, so
-// they need their own lookup by site (and optionally deployment).
+// NOTE(pulumi): added for the Pulumi bridge so site domains (which live
+// in the Rules service, not on the Site resource) are exposed as outputs.
+// Not part of upstream terraform-provider-appwrite v2.9.0.
 var (
 	siteDomainDataSourceName   = "appwrite_site_domain data source"
 	siteDomainDataSourceScopes = []string{"rules.read"}
@@ -29,12 +31,13 @@ type siteDomainDataSource struct {
 }
 
 type siteDomainDataSourceModel struct {
-	ID           types.String `tfsdk:"id"`
-	SiteID       types.String `tfsdk:"site_id"`
-	DeploymentID types.String `tfsdk:"deployment_id"`
-	ProjectID    types.String `tfsdk:"project_id"`
-	Domain       types.String `tfsdk:"domain"`
-	Status       types.String `tfsdk:"status"`
+	ID            types.String `tfsdk:"id"`
+	SiteID        types.String `tfsdk:"site_id"`
+	DeploymentID  types.String `tfsdk:"deployment_id"`
+	ProjectID     types.String `tfsdk:"project_id"`
+	Domain        types.String `tfsdk:"domain"`
+	PreviewDomain types.String `tfsdk:"preview_domain"`
+	Status        types.String `tfsdk:"status"`
 }
 
 func NewSiteDomainDataSource() datasource.DataSource {
@@ -68,7 +71,11 @@ func (d *siteDomainDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 				Computed:    true,
 			},
 			"domain": schema.StringAttribute{
-				Description: "The generated domain hostname for the deployment, e.g. `<id>.appwrite.network`.",
+				Description: "The generated domain hostname for the site: the production (manual trigger) rule when one exists, otherwise the newest deployment's preview domain. E.g. `<id>.appwrite.network`.",
+				Computed:    true,
+			},
+			"preview_domain": schema.StringAttribute{
+				Description: "The generated domain hostname of the site's most recent deployment rule (per-deployment preview URL). Empty when no deployment rule exists.",
 				Computed:    true,
 			},
 			"status": schema.StringAttribute{
@@ -119,20 +126,45 @@ func (d *siteDomainDataSource) Read(ctx context.Context, req datasource.ReadRequ
 
 	svc := appwrite.NewProxy(d.clients.ClientForProject(projectID))
 	siteID := config.SiteID.ValueString()
-	queries := []string{query.Equal("deploymentResourceId", siteID)}
-	if deploymentID := config.DeploymentID.ValueString(); deploymentID != "" {
-		queries = append(queries, query.Equal("deploymentId", deploymentID))
-	} else {
-		queries = append(queries, query.OrderDesc("$createdAt"), query.Limit(1))
+	listRules := func(queries []string) ([]models.ProxyRule, error) {
+		list, err := svc.ListRules(svc.WithListRulesQueries(queries))
+		if err != nil {
+			return nil, err
+		}
+		return list.Rules, nil
 	}
 
-	list, err := svc.ListRules(svc.WithListRulesQueries(queries))
+	// Prefer a production ("manual" trigger) domain rule, which always
+	// serves the active deployment; fall back to the newest
+	// per-deployment preview rule.
+	var rules []models.ProxyRule
+	var err error
+	if deploymentID := config.DeploymentID.ValueString(); deploymentID != "" {
+		rules, err = listRules([]string{
+			query.Equal("deploymentResourceId", siteID),
+			query.Equal("deploymentId", deploymentID),
+		})
+	} else {
+		rules, err = listRules([]string{
+			query.Equal("deploymentResourceId", siteID),
+			query.Equal("trigger", "manual"),
+			query.OrderDesc("$createdAt"),
+			query.Limit(1),
+		})
+		if err == nil && len(rules) == 0 {
+			rules, err = listRules([]string{
+				query.Equal("deploymentResourceId", siteID),
+				query.OrderDesc("$createdAt"),
+				query.Limit(1),
+			})
+		}
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading site domain", common.FormatErrorWithAuthGuidance(err,
 			common.ProjectCredentialGuidance(siteDomainDataSourceName, siteDomainDataSourceScopes...)))
 		return
 	}
-	if len(list.Rules) == 0 {
+	if len(rules) == 0 {
 		resp.Diagnostics.AddError(
 			"Domain rule not found",
 			fmt.Sprintf("No domain rule found for site %q (deployment %q). Deploy the site first, then read its domain.", siteID, config.DeploymentID.ValueString()),
@@ -140,11 +172,23 @@ func (d *siteDomainDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		return
 	}
 
-	rule := list.Rules[0]
+	rule := rules[0]
+	previewDomain := rule.Domain
+	if config.DeploymentID.ValueString() == "" {
+		if previewRules, perr := listRules([]string{
+			query.Equal("deploymentResourceId", siteID),
+			query.Equal("trigger", "deployment"),
+			query.OrderDesc("$createdAt"),
+			query.Limit(1),
+		}); perr == nil && len(previewRules) > 0 {
+			previewDomain = previewRules[0].Domain
+		}
+	}
 	config.ID = types.StringValue(rule.Id)
 	config.ProjectID = types.StringValue(projectID)
 	config.DeploymentID = types.StringValue(rule.DeploymentId)
 	config.Domain = types.StringValue(rule.Domain)
+	config.PreviewDomain = types.StringValue(previewDomain)
 	config.Status = types.StringValue(rule.Status)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
 }

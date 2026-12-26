@@ -34,6 +34,7 @@ output "site_domain" {
 
 ### Read-Only
 
-- `domain` (String) The generated domain hostname for the deployment, e.g. `<id>.appwrite.network`.
+- `domain` (String) The generated domain hostname for the site: the production (manual trigger) rule when one exists, otherwise the newest deployment's preview domain. E.g. `<id>.appwrite.network`.
 - `id` (String) The domain rule ID.
+- `preview_domain` (String) The generated domain hostname of the site's most recent deployment rule (per-deployment preview URL). Empty when no deployment rule exists.
 - `status` (String) The domain rule status.
