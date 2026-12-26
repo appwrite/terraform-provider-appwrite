@@ -325,6 +325,7 @@ func (p *appwriteProvider) DataSources(_ context.Context) []func() datasource.Da
 		teamsvc.NewTeamDataSource,
 		functionsvc.NewFunctionDataSource,
 		sitesvc.NewSiteDataSource,
+		sitesvc.NewSiteDomainDataSource,
 		topicsvc.NewTopicDataSource,
 		webhooksvc.NewWebhookDataSource,
 		domainsvc.NewDomainDataSource,
