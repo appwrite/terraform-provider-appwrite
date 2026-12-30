@@ -27,6 +27,7 @@ var (
 	_ resource.Resource                = &functionResource{}
 	_ resource.ResourceWithConfigure   = &functionResource{}
 	_ resource.ResourceWithImportState = &functionResource{}
+	_ resource.ResourceWithModifyPlan  = &functionResource{}
 )
 
 type functionResource struct {
@@ -59,6 +60,8 @@ type functionResourceModel struct {
 	CreatedAt            types.String `tfsdk:"created_at"`
 	UpdatedAt            types.String `tfsdk:"updated_at"`
 	ProjectID            types.String `tfsdk:"project_id"`
+	Stage                types.String `tfsdk:"stage"`
+	Replacement          types.String `tfsdk:"replacement"`
 }
 
 func NewFunctionResource() resource.Resource {
@@ -85,7 +88,7 @@ func (r *functionResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
 			"runtime": schema.StringAttribute{
-				Description: "The function execution runtime (e.g. node-22, python-3.11, dart-3.5).",
+				Description: "The function execution runtime (e.g. node-26, python-3.14).",
 				Required:    true,
 				Validators:  []validator.String{stringvalidator.LengthAtLeast(1)},
 			},
@@ -196,6 +199,14 @@ func (r *functionResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				},
 			},
 			"project_id": common.ProjectIDAttribute(),
+			"stage": schema.StringAttribute{
+				Description: common.RuntimeStageDescription,
+				Computed:    true,
+			},
+			"replacement": schema.StringAttribute{
+				Description: common.RuntimeReplacementDescription,
+				Computed:    true,
+			},
 		},
 	}
 }
@@ -312,6 +323,7 @@ func (r *functionResource) Create(ctx context.Context, req resource.CreateReques
 
 	plan.ProjectID = types.StringValue(projectID)
 	r.mapToState(ctx, function, &plan, &resp.Diagnostics)
+	r.recordRuntime(projectID, planned, function.Runtime, true, &plan)
 
 	// Saved before the checks so a rejected function is tainted in state rather than orphaned.
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -353,8 +365,10 @@ func (r *functionResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
+	prior := state
 	state.ProjectID = types.StringValue(projectID)
 	r.mapToState(ctx, function, &state, &resp.Diagnostics)
+	r.recordRuntime(projectID, prior, function.Runtime, false, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -372,8 +386,14 @@ func (r *functionResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 	functionsClient := appwrite.NewFunctions(r.clients.ClientForProject(projectID))
 
+	var state functionResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	var opts []functions.UpdateOption
-	if !plan.Runtime.IsNull() {
+	if !plan.Runtime.IsNull() && !plan.Runtime.Equal(state.Runtime) {
 		opts = append(opts, functionsClient.WithUpdateRuntime(plan.Runtime.ValueString()))
 	}
 	if !plan.Enabled.IsNull() && !plan.Enabled.IsUnknown() {
@@ -455,6 +475,7 @@ func (r *functionResource) Update(ctx context.Context, req resource.UpdateReques
 
 	plan.ProjectID = types.StringValue(projectID)
 	r.mapToState(ctx, function, &plan, &resp.Diagnostics)
+	r.recordRuntime(projectID, planned, function.Runtime, true, &plan)
 
 	checks := []common.AttrCheck{
 		common.CheckBoolNotIgnored(planned.Logging, function.Logging, "logging", "function"),
@@ -492,6 +513,30 @@ func (r *functionResource) Delete(ctx context.Context, req resource.DeleteReques
 	if err != nil && !common.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Error deleting function", common.FormatError(err))
 	}
+}
+
+func (r *functionResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var plan, state functionResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(common.PlanRuntimeStage(ctx, r.clients, "functions", path.Root("runtime"), plan.ProjectID, plan.Runtime, runtimeState(state), &resp.Plan)...)
+}
+
+func (r *functionResource) recordRuntime(projectID string, prior functionResourceModel, actual string, planned bool, model *functionResourceModel) {
+	recorded := r.clients.RecordRuntime(projectID, "functions", runtimeState(prior), actual, planned)
+	model.Runtime, model.Stage, model.Replacement = recorded.Runtime, recorded.Stage, recorded.Replacement
+}
+
+func runtimeState(model functionResourceModel) common.RuntimeState {
+	return common.RuntimeState{Runtime: model.Runtime, Stage: model.Stage, Replacement: model.Replacement}
 }
 
 func (r *functionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

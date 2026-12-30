@@ -24,6 +24,7 @@ var (
 	_ resource.Resource                = &siteResource{}
 	_ resource.ResourceWithConfigure   = &siteResource{}
 	_ resource.ResourceWithImportState = &siteResource{}
+	_ resource.ResourceWithModifyPlan  = &siteResource{}
 )
 
 type siteResource struct {
@@ -57,6 +58,8 @@ type siteResourceModel struct {
 	CreatedAt            types.String `tfsdk:"created_at"`
 	UpdatedAt            types.String `tfsdk:"updated_at"`
 	ProjectID            types.String `tfsdk:"project_id"`
+	Stage                types.String `tfsdk:"stage"`
+	Replacement          types.String `tfsdk:"replacement"`
 }
 
 func NewSiteResource() resource.Resource {
@@ -86,7 +89,7 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Required:    true,
 			},
 			"build_runtime": schema.StringAttribute{
-				Description: "The build runtime (e.g. node-22).",
+				Description: "The build runtime (e.g. node-26).",
 				Required:    true,
 			},
 			"enabled": schema.BoolAttribute{
@@ -198,6 +201,14 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				},
 			},
 			"project_id": common.ProjectIDAttribute(),
+			"stage": schema.StringAttribute{
+				Description: common.RuntimeStageDescription,
+				Computed:    true,
+			},
+			"replacement": schema.StringAttribute{
+				Description: common.RuntimeReplacementDescription,
+				Computed:    true,
+			},
 		},
 	}
 }
@@ -298,8 +309,10 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 	if err != nil {
 		// The site exists. Recording it lets Terraform taint it rather than
 		// lose track of it.
+		planned := plan
 		plan.ProjectID = types.StringValue(projectID)
 		r.mapToState(site, &plan)
+		r.recordRuntime(projectID, planned, site.BuildRuntime, true, &plan)
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		resp.Diagnostics.AddError("Error turning on site analytics", formatAnalyticsError(err))
 		return
@@ -310,6 +323,7 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	plan.ProjectID = types.StringValue(projectID)
 	r.mapToState(site, &plan)
+	r.recordRuntime(projectID, planned, site.BuildRuntime, true, &plan)
 
 	checks := []common.AttrCheck{
 		common.CheckBoolNotIgnored(planned.Logging, site.Logging, "logging", "site"),
@@ -353,8 +367,10 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
+	prior := state
 	state.ProjectID = types.StringValue(projectID)
 	r.mapToState(site, &state)
+	r.recordRuntime(projectID, prior, site.BuildRuntime, false, &state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -372,8 +388,14 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	sitesClient := appwrite.NewSites(r.clients.ClientForProject(projectID))
 
+	var state siteResourceModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	var opts []sites.UpdateOption
-	if !plan.BuildRuntime.IsNull() {
+	if !plan.BuildRuntime.IsNull() && !plan.BuildRuntime.Equal(state.BuildRuntime) {
 		opts = append(opts, sitesClient.WithUpdateBuildRuntime(plan.BuildRuntime.ValueString()))
 	}
 	if !plan.Enabled.IsNull() && !plan.Enabled.IsUnknown() {
@@ -444,6 +466,7 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	plan.ProjectID = types.StringValue(projectID)
 	r.mapToState(site, &plan)
+	r.recordRuntime(projectID, planned, site.BuildRuntime, true, &plan)
 
 	checks := []common.AttrCheck{
 		common.CheckBoolNotIgnored(planned.Logging, site.Logging, "logging", "site"),
@@ -481,6 +504,30 @@ func (r *siteResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	if err != nil && !common.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Error deleting site", common.FormatError(err))
 	}
+}
+
+func (r *siteResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var plan, state siteResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if !req.State.Raw.IsNull() {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(common.PlanRuntimeStage(ctx, r.clients, "sites", path.Root("build_runtime"), plan.ProjectID, plan.BuildRuntime, runtimeState(state), &resp.Plan)...)
+}
+
+func (r *siteResource) recordRuntime(projectID string, prior siteResourceModel, actual string, planned bool, model *siteResourceModel) {
+	recorded := r.clients.RecordRuntime(projectID, "sites", runtimeState(prior), actual, planned)
+	model.BuildRuntime, model.Stage, model.Replacement = recorded.Runtime, recorded.Stage, recorded.Replacement
+}
+
+func runtimeState(model siteResourceModel) common.RuntimeState {
+	return common.RuntimeState{Runtime: model.BuildRuntime, Stage: model.Stage, Replacement: model.Replacement}
 }
 
 func (r *siteResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

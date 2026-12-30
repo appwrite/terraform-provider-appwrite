@@ -1194,6 +1194,10 @@
           "type": "tftypes.Bool",
           "optional": true
         },
+        "replacement": {
+          "type": "tftypes.String",
+          "computed": true
+        },
         "runtime": {
           "type": "tftypes.String",
           "required": true
@@ -1210,6 +1214,10 @@
         "scopes": {
           "type": "tftypes.List[tftypes.String]",
           "optional": true
+        },
+        "stage": {
+          "type": "tftypes.String",
+          "computed": true
         },
         "timeout": {
           "type": "tftypes.Number",
@@ -4328,9 +4336,17 @@
           "type": "tftypes.Bool",
           "optional": true
         },
+        "replacement": {
+          "type": "tftypes.String",
+          "computed": true
+        },
         "runtime_specification": {
           "type": "tftypes.String",
           "optional": true,
+          "computed": true
+        },
+        "stage": {
+          "type": "tftypes.String",
           "computed": true
         },
         "start_command": {
