@@ -396,6 +396,22 @@ func (r *deploymentResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 	sitesClient := appwrite.NewSites(r.clients.ClientForProject(projectID))
 
+	owner, err := sitesClient.Get(state.SiteID.ValueString())
+	if err != nil {
+		if !common.IsNotFoundError(err) {
+			resp.Diagnostics.AddError("Error reading site before deleting its deployment", common.FormatError(err))
+		}
+		return
+	}
+	if owner.DeploymentId == state.ID.ValueString() {
+		resp.Diagnostics.AddWarning("Active deployment kept",
+			fmt.Sprintf("Deployment %s is the active deployment of site %s, so it was removed from state but left in Appwrite. "+
+				"Deleting it would leave the site with nothing to serve, and nothing to roll back to if Appwrite refuses the next deployment, "+
+				"as it does once the runtime is frozen. Appwrite deletes it with the site, or once another deployment is active, "+
+				"by deployment_retention or by hand.", state.ID.ValueString(), state.SiteID.ValueString()))
+		return
+	}
+
 	_, err = sitesClient.DeleteDeployment(state.SiteID.ValueString(), state.ID.ValueString())
 	if err != nil && !common.IsNotFoundError(err) {
 		resp.Diagnostics.AddError("Error deleting site deployment", common.FormatError(err))

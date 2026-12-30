@@ -1,7 +1,7 @@
 resource "appwrite_site" "example" {
   name          = "example-site"
   framework     = "other"
-  build_runtime = "node-22"
+  build_runtime = "node-26"
 }
 
 # Serve a site on a custom domain.

@@ -77,6 +77,23 @@ Optional:
 
 - `create` (String) A string that can be [parsed as a duration](https://pkg.go.dev/time#ParseDuration) consisting of numbers and unit suffixes, such as "30s" or "2h45m". Valid time units are "s" (seconds), "m" (minutes), "h" (hours).
 
+## Replacing a Deployment
+
+A deployment cannot change, so changing its code replaces it, and Terraform destroys the old deployment before it creates the new one. The provider never deletes the function's active deployment: it drops it from state and leaves it in Appwrite, so the function keeps serving if Appwrite refuses the new deployment, as it does once the runtime is frozen. Appwrite deletes it with the function, by `deployment_retention` once another deployment is active, or by hand.
+
+To have Terraform delete the old deployment once the new one is active, create the new one first:
+
+```hcl
+resource "appwrite_function_deployment" "example" {
+  # ...
+  activate = true
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+```
+
 ## Import
 
 Import is supported using the following syntax:

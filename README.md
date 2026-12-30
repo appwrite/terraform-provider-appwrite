@@ -224,7 +224,7 @@ resource "appwrite_tablesdb_column" "name" {
 
 resource "appwrite_function" "on_signup" {
   name       = "on-signup"
-  runtime    = "node-22"
+  runtime    = "node-26"
   entrypoint = "index.js"
   commands   = "npm install"
   events     = ["users.*.create"]
@@ -240,7 +240,7 @@ resource "appwrite_function_variable" "api_url" {
 resource "appwrite_site" "dashboard" {
   name            = "dashboard"
   framework       = "nextjs"
-  build_runtime   = "node-22"
+  build_runtime   = "node-26"
   install_command = "npm install"
   build_command   = "npm run build"
 }

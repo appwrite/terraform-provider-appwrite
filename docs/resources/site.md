@@ -17,13 +17,13 @@ Manages an Appwrite site.
 resource "appwrite_site" "landing_page" {
   name          = "landing-page"
   framework     = "other"
-  build_runtime = "node-22"
+  build_runtime = "node-26"
 }
 
 resource "appwrite_site" "dashboard" {
   name            = "dashboard"
   framework       = "nextjs"
-  build_runtime   = "node-22"
+  build_runtime   = "node-26"
   install_command = "npm install"
   build_command   = "npm run build"
 }
@@ -31,7 +31,7 @@ resource "appwrite_site" "dashboard" {
 resource "appwrite_site" "docs" {
   name             = "docs"
   framework        = "astro"
-  build_runtime    = "node-22"
+  build_runtime    = "node-26"
   install_command  = "npm install"
   build_command    = "npm run build"
   output_directory = "dist"
@@ -43,7 +43,7 @@ resource "appwrite_site" "docs" {
 
 ### Required
 
-- `build_runtime` (String) The build runtime (e.g. node-22).
+- `build_runtime` (String) The build runtime (e.g. node-26).
 - `framework` (String) The site framework (e.g. nextjs, nuxt, sveltekit, astro, remix, analog, flutter, react, vue, vite, other).
 - `name` (String) The site name.
 
@@ -74,6 +74,8 @@ resource "appwrite_site" "docs" {
 
 - `created_at` (String) The site creation timestamp in ISO 8601 format.
 - `deployment_id` (String) The active deployment ID.
+- `replacement` (String) The runtime Appwrite moves this resource to when its runtime is migrated. Null when none is scheduled.
+- `stage` (String) Where the runtime is in Appwrite's runtime lifecycle: supported, deprecated, frozen, migrated or removed. Null when the server does not report stages.
 - `updated_at` (String) The site last update timestamp in ISO 8601 format.
 
 ## Import
@@ -101,7 +103,7 @@ Connect a site to a Git repository for automatic deployments on push:
 resource "appwrite_site" "app" {
   name          = "app"
   framework     = "nextjs"
-  build_runtime = "node-22"
+  build_runtime = "node-26"
 
   installation_id         = "your-github-installation-id"
   provider_repository_id  = "your-repository-id"
@@ -118,7 +120,7 @@ On Appwrite Cloud, `analytics = true` injects Appwrite's analytics tracker into 
 resource "appwrite_site" "landing_page" {
   name          = "landing-page"
   framework     = "other"
-  build_runtime = "node-22"
+  build_runtime = "node-26"
   analytics     = true
 }
 ```
@@ -126,6 +128,12 @@ resource "appwrite_site" "landing_page" {
 Turning analytics on links the site to an analytics property named after it, creating one the first time, so the project key needs the `analytics.write` scope as well as `sites.write`. Recorded pageviews and events are billed as analytics usage. Turning it off stops the injection and keeps the property and its data, and turning it on again resumes the same property.
 
 Self-hosted Appwrite has no site analytics. There `analytics` always reads `false`, and leaving it unset or `false` sends no analytics request, so existing configurations are unaffected. Left unset on Cloud, the setting is not managed: Terraform records whatever the site has and changes nothing.
+
+## Runtime Lifecycle
+
+Appwrite retires runtime versions in stages: deprecated, then frozen (it accepts no new deployments), then migrated (Appwrite moves every site still on it to its replacement), then removed. `stage` and `replacement` report where the configured `build_runtime` is, and `terraform plan` warns once it is deprecated, with its dates and replacement. Change `build_runtime` to the replacement before the freeze date.
+
+The provider sends `build_runtime` only when it changes. Once Appwrite has migrated a site, the provider keeps the configured `build_runtime` in state rather than planning a switch back, which Appwrite would refuse; change `build_runtime` to the replacement to match.
 
 ## See Also
 

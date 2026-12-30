@@ -22,14 +22,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `appwrite_project_key`'s docs and error guidance name the scopes those
   routes check, `organization.projects.keys.read` and
   `organization.projects.keys.write`, instead of `keys.read` and `keys.write`
+- Replacing an `appwrite_function_deployment` or `appwrite_site_deployment`
+  no longer deletes the active deployment. Terraform destroys before it
+  creates, so the function or site was left with nothing to serve, and
+  nothing to roll back to once Appwrite refuses the new deployment on a
+  frozen runtime. The active deployment is dropped from state with a warning
+  and left in Appwrite; `create_before_destroy` deletes it once the new one
+  is active
+- `appwrite_function` and `appwrite_site` send `runtime` / `build_runtime`
+  only when it changes. Once Appwrite has migrated a function or site to a
+  runtime's replacement, the configured runtime stays in state, so a plan no
+  longer tries to switch it back, which Appwrite either performs or refuses
 
 ### Changed
 
 - `appwrite_monitor` clears an `http` monitor's `headers` in place when every
   entry is removed, instead of replacing the monitor. It needs an Appwrite
   that accepts an empty `headers` object on update
+- The examples and docs use `node-26` instead of `node-22`
 
 ### Added
+
+- `appwrite_function` and `appwrite_site` report `stage` (supported,
+  deprecated, frozen, migrated or removed) and `replacement` for their
+  runtime, and `terraform plan` warns once the configured runtime is
+  deprecated, with its dates and replacement. Both are null on an Appwrite
+  that does not report runtime stages
 
 - `appwrite_project_auth_policies` manages `passkey_rp_id` (Appwrite 2.4.0
   or later), `password_rotation` (2.5.0 or later) and `deny_realtime_guests`

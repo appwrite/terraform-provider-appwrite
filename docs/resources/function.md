@@ -14,27 +14,27 @@ Manages an Appwrite function.
 ```terraform
 resource "appwrite_function" "hello_world" {
   name       = "hello-world"
-  runtime    = "node-22"
+  runtime    = "node-26"
   entrypoint = "index.js"
   commands   = "npm install"
 }
 
 resource "appwrite_function" "scheduled" {
   name     = "daily-cleanup"
-  runtime  = "node-22"
+  runtime  = "node-26"
   schedule = "0 0 * * *"
   timeout  = 60
 }
 
 resource "appwrite_function" "hourly" {
   name     = "sync-inventory"
-  runtime  = "node-22"
+  runtime  = "node-26"
   interval = 60
 }
 
 resource "appwrite_function" "event_driven" {
   name       = "on-user-create"
-  runtime    = "node-22"
+  runtime    = "node-26"
   events     = ["users.*.create"]
   entrypoint = "index.js"
   execute    = ["any"]
@@ -47,7 +47,7 @@ resource "appwrite_function" "event_driven" {
 ### Required
 
 - `name` (String) The function name.
-- `runtime` (String) The function execution runtime (e.g. node-22, python-3.11, dart-3.5).
+- `runtime` (String) The function execution runtime (e.g. node-26, python-3.14).
 
 ### Optional
 
@@ -76,6 +76,8 @@ resource "appwrite_function" "event_driven" {
 
 - `created_at` (String) The function creation timestamp in ISO 8601 format.
 - `deployment_id` (String) The active deployment ID.
+- `replacement` (String) The runtime Appwrite moves this resource to when its runtime is migrated. Null when none is scheduled.
+- `stage` (String) Where the runtime is in Appwrite's runtime lifecycle: supported, deprecated, frozen, migrated or removed. Null when the server does not report stages.
 - `updated_at` (String) The function last update timestamp in ISO 8601 format.
 
 ## Import
@@ -102,7 +104,7 @@ Connect a function to a Git repository for automatic deployments on push:
 ```hcl
 resource "appwrite_function" "api" {
   name    = "api"
-  runtime = "node-22"
+  runtime = "node-26"
 
   installation_id         = "your-github-installation-id"
   provider_repository_id  = "your-repository-id"
@@ -110,6 +112,12 @@ resource "appwrite_function" "api" {
   provider_root_directory = "functions/api"
 }
 ```
+
+## Runtime Lifecycle
+
+Appwrite retires runtime versions in stages: deprecated, then frozen (it accepts no new deployments), then migrated (Appwrite moves every function still on it to its replacement), then removed. `stage` and `replacement` report where the configured `runtime` is, and `terraform plan` warns once it is deprecated, with its dates and replacement. Change `runtime` to the replacement before the freeze date.
+
+The provider sends `runtime` only when it changes. Once Appwrite has migrated a function, the provider keeps the configured `runtime` in state rather than planning a switch back, which Appwrite would refuse; change `runtime` to the replacement to match.
 
 ## See Also
 
