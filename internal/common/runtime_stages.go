@@ -64,25 +64,31 @@ func (s RuntimeStages) Values(runtime string) (stage, replacement types.String) 
 }
 
 type runtimeStagesEntry struct {
-	once   sync.Once
+	mu     sync.Mutex
 	stages RuntimeStages
-	err    error
 }
 
 var runtimeStagesCache sync.Map
 
 // RuntimeStages lists the runtimes of kind ("functions" or "sites") once per
-// provider run: every function and site in a plan reads the same list.
+// provider run: every function and site in a plan reads the same list. A
+// failed listing is not kept, so the next caller retries it.
 func (ac *AppwriteClients) RuntimeStages(projectID, kind string) (RuntimeStages, error) {
 	value, _ := runtimeStagesCache.LoadOrStore(fmt.Sprintf("%p/%s/%s", ac, projectID, kind), &runtimeStagesEntry{})
 	entry, ok := value.(*runtimeStagesEntry)
 	if !ok {
 		return nil, fmt.Errorf("runtime stages cache holds %T", value)
 	}
-	entry.once.Do(func() {
-		entry.stages, entry.err = ac.listRuntimeStages(projectID, kind)
-	})
-	return entry.stages, entry.err
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.stages == nil {
+		stages, err := ac.listRuntimeStages(projectID, kind)
+		if err != nil {
+			return nil, err
+		}
+		entry.stages = stages
+	}
+	return entry.stages, nil
 }
 
 func (ac *AppwriteClients) listRuntimeStages(projectID, kind string) (RuntimeStages, error) {

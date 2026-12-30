@@ -53,6 +53,20 @@ func TestRuntimeStagesListedOnce(t *testing.T) {
 	}
 }
 
+func TestRuntimeStagesRetriedAfterFailure(t *testing.T) {
+	t.Parallel()
+	clients, calls := runtimesServer(t, http.StatusServiceUnavailable, `{"message":"unavailable"}`)
+
+	for range 2 {
+		if _, err := clients.RuntimeStages("p", "functions"); err == nil {
+			t.Fatal("expected an error")
+		}
+	}
+	if calls.Load() != 2 {
+		t.Errorf("listed runtimes %d times, want a retry after the failure", calls.Load())
+	}
+}
+
 func TestRuntimeStagesValues(t *testing.T) {
 	t.Parallel()
 	clients, _ := runtimesServer(t, http.StatusOK, runtimesBody)
