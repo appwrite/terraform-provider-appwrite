@@ -75,7 +75,10 @@ var runtimeStagesCache sync.Map
 // provider run: every function and site in a plan reads the same list.
 func (ac *AppwriteClients) RuntimeStages(projectID, kind string) (RuntimeStages, error) {
 	value, _ := runtimeStagesCache.LoadOrStore(fmt.Sprintf("%p/%s/%s", ac, projectID, kind), &runtimeStagesEntry{})
-	entry := value.(*runtimeStagesEntry)
+	entry, ok := value.(*runtimeStagesEntry)
+	if !ok {
+		return nil, fmt.Errorf("runtime stages cache holds %T", value)
+	}
 	entry.once.Do(func() {
 		entry.stages, entry.err = ac.listRuntimeStages(projectID, kind)
 	})
